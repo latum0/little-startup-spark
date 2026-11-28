@@ -40,6 +40,7 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const errorDetails = describeError(error);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -53,6 +54,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
+        <details className="mt-4 text-left text-xs text-muted-foreground">
+          <summary className="cursor-pointer text-center">Show error details</summary>
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-background/70 p-3">
+            {errorDetails}
+          </pre>
+        </details>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -73,6 +80,16 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
       </div>
     </div>
   );
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) return `${error.name}: ${error.message}`.slice(0, 2000);
+  if (typeof error === "string") return error.slice(0, 2000);
+  try {
+    return (JSON.stringify(error) ?? String(error)).slice(0, 2000);
+  } catch {
+    return String(error).slice(0, 2000);
+  }
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
