@@ -238,6 +238,9 @@ function DesktopHomePage() {
     displayedLibrary.find((game) => game.id === focusedId) ??
     lastPlayedGame ??
     displayedLibrary[0];
+  const isLastPlayedFeatured = Boolean(
+    featured && lastPlayedGame && featured.id === lastPlayedGame.id,
+  );
   const featuredBackground =
     failedBackgroundId === featured?.id
       ? featured?.cover
@@ -489,7 +492,7 @@ function DesktopHomePage() {
             <p className="text-xs font-semibold tracking-[0.32em] text-primary uppercase">
               {backgroundLoadingId === featured?.id
                 ? "Finding game artwork…"
-                : lastPlayedGame?.id === featured?.id
+                : isLastPlayedFeatured
                   ? "Pick up where you left off"
                   : "Play your way"}
             </p>
@@ -507,7 +510,8 @@ function DesktopHomePage() {
                   ? "Choose an executable in your library to launch this game."
                   : "Add a game you already own, or explore game information from a provider.")}
             </p>
-            {lastPlayedGame?.id === featured?.id &&
+            {isLastPlayedFeatured &&
+              featured &&
               featured.lastPlayedAt &&
               Number.isFinite(Date.parse(featured.lastPlayedAt)) && (
               <p className="mt-3 text-sm text-foreground/70">
@@ -525,7 +529,7 @@ function DesktopHomePage() {
                   onClick={() => void launch(featured)}
                 >
                   <Play className="fill-current" />
-                  {lastPlayedGame?.id === featured?.id ? "Continue playing" : "Play"}
+                  {isLastPlayedFeatured ? "Continue playing" : "Play"}
                 </Button>
               ) : (
                 <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
