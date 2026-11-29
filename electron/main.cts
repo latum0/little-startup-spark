@@ -821,7 +821,10 @@ function registerIpcHandlers(): void {
     if (!game?.executablePath || !existsSync(game.executablePath))
       throw new Error("Choose a valid executable for this game first.");
     const child = spawn(game.executablePath, [], {
-      cwd: game.installPath ?? dirname(game.executablePath),
+      cwd:
+        game.installPath && existsSync(game.installPath)
+          ? game.installPath
+          : dirname(game.executablePath),
       detached: false,
       stdio: "ignore",
     });

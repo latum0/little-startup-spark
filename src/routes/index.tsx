@@ -271,8 +271,8 @@ function DesktopHomePage() {
         playConsoleSound(uiSoundsOn, true);
         await window.nexus!.launchGame(game.id);
         toast.success(`Launched ${game.title}`);
-      } catch {
-        toast.error(`Could not launch ${game.title}`);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : `Could not launch ${game.title}`);
       }
     },
     [uiSoundsOn],
