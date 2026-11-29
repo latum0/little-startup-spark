@@ -16,7 +16,7 @@ import {
   sep,
 } from "node:path";
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import { pathToFileURL } from "node:url";
@@ -56,6 +56,53 @@ let recommendationCache: {
 const activeDownloads = new Map<string, AbortController>();
 const selectedDirectories = new Set<string>();
 const fitGirlCatalog = new FitGirlCatalog();
+
+function getWindowsProcessIds(imageName: string): Promise<Set<number>> {
+  return new Promise((resolve) => {
+    execFile(
+      "tasklist",
+      ["/FI", `IMAGENAME eq ${imageName}`, "/FO", "CSV", "/NH"],
+      (error, stdout) => {
+        if (error) {
+          resolve(new Set());
+          return;
+        }
+        const ids = [...stdout.matchAll(/"[^"]+","(\d+)"/g)].map((match) => Number(match[1]));
+        resolve(new Set(ids));
+      },
+    );
+  });
+}
+
+async function trackWindowsShellLaunchedGame(id: string, imageName: string, before: Set<number>) {
+  const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const deadline = Date.now() + 2 * 60 * 1000;
+  let sessionIds = new Set<number>();
+  while (Date.now() < deadline) {
+    const current = await getWindowsProcessIds(imageName);
+    sessionIds = new Set([...current].filter((processId) => !before.has(processId)));
+    if (sessionIds.size) break;
+    await delay(1500);
+  }
+  if (!sessionIds.size) return;
+
+  const startedAt = Date.now();
+  while (sessionIds.size) {
+    await delay(5000);
+    const current = await getWindowsProcessIds(imageName);
+    sessionIds = new Set([...sessionIds].filter((processId) => current.has(processId)));
+  }
+  database.addPlaytime(id, (Date.now() - startedAt) / 1000);
+}
+
+async function launchWithWindowsShell(id: string, executablePath: string): Promise<void> {
+  const imageName = basename(executablePath);
+  const runningBeforeLaunch = await getWindowsProcessIds(imageName);
+  const error = await shell.openPath(executablePath);
+  if (error) throw new Error(error);
+  database.markPlayed(id);
+  void trackWindowsShellLaunchedGame(id, imageName, runningBeforeLaunch);
+}
 
 protocol.registerSchemesAsPrivileged([
   { scheme: appScheme, privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -829,7 +876,13 @@ function registerIpcHandlers(): void {
       stdio: "ignore",
     });
     await new Promise<void>((resolve, reject) => {
-      const onError = (error: Error) => reject(error);
+      const onError = (error: NodeJS.ErrnoException) => {
+        if (process.platform === "win32" && error.code === "EACCES") {
+          void launchWithWindowsShell(id, game.executablePath!).then(resolve, reject);
+          return;
+        }
+        reject(error);
+      };
       child.once("error", onError);
       child.once("spawn", () => {
         const startedAt = Date.now();
