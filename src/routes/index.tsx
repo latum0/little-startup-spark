@@ -2,11 +2,16 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ChevronLeft,
   ChevronRight,
+  Download as DownloadIcon,
   Gamepad2,
+  HardDrive,
   Info,
+  Library as LibraryIcon,
   Music,
+  PanelRightOpen,
   Play,
   Shuffle,
+  Settings,
   Star,
   Volume2,
   VolumeX,
@@ -18,6 +23,21 @@ import { featuredGameId, games, getGame, installedGames, recentlyAddedIds } from
 import type { LibraryGame } from "../../electron/shared.cjs";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Progress } from "@/components/ui/progress";
+import type {
+  DownloadItem,
+  DownloadProgress,
+  StorageInfo,
+  TorrentStatus,
+} from "../../electron/shared.cjs";
 
 let consoleAudio: AudioContext | null = null;
 
@@ -166,6 +186,11 @@ function DesktopHomePage() {
   const [ambientOn, setAmbientOn] = useState(false);
   const [backgroundLoadingId, setBackgroundLoadingId] = useState<string | null>(null);
   const [failedBackgroundId, setFailedBackgroundId] = useState<string | null>(null);
+  const [quickPanelOpen, setQuickPanelOpen] = useState(false);
+  const [downloads, setDownloads] = useState<DownloadItem[]>([]);
+  const [torrentDownloads, setTorrentDownloads] = useState<TorrentStatus[]>([]);
+  const [downloadSpeeds, setDownloadSpeeds] = useState<Record<string, number>>({});
+  const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
   const [homeFilter, setHomeFilter] = useState<"installed" | "favorites">(() => {
     try {
       return window.localStorage.getItem("nexus-home-filter") === "favorites"
@@ -221,6 +246,47 @@ function DesktopHomePage() {
       .then(setLibrary)
       .catch(() => toast.error("Could not load your library"))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const refreshQuickPanelData = async () => {
+      try {
+        const [items, storage, torrents] = await Promise.all([
+          window.nexus!.getDownloads(),
+          window.nexus!.getStorageInfo(),
+          window.nexus!.getTorrentStatuses(),
+        ]);
+        setDownloads(items);
+        setStorageInfo(storage);
+        setTorrentDownloads(torrents);
+      } catch {
+        // Keep the quick panel usable even when storage details are unavailable.
+      }
+    };
+    void refreshQuickPanelData();
+    const stopUpdates = window.nexus!.onDownloadProgress((progress: DownloadProgress) => {
+      setDownloadSpeeds((current) => ({
+        ...current,
+        [progress.downloadId]: progress.bytesPerSecond,
+      }));
+      setDownloads((current) =>
+        current.map((item) =>
+          item.id === progress.downloadId
+            ? {
+                ...item,
+                receivedBytes: progress.receivedBytes,
+                totalBytes: progress.totalBytes,
+                state: progress.state,
+              }
+            : item,
+        ),
+      );
+    });
+    const stopTorrentUpdates = window.nexus!.onTorrentProgress(setTorrentDownloads);
+    return () => {
+      stopUpdates();
+      stopTorrentUpdates();
+    };
   }, []);
 
   useEffect(() => {
@@ -391,6 +457,46 @@ function DesktopHomePage() {
     return () => cancelAnimationFrame(frame);
   }, [featured, launch, moveSelection, openGameDownload]);
 
+  const quickPanelDownloads = downloads.filter((item) =>
+    ["downloading", "queued", "paused"].includes(item.state),
+  );
+  const quickPanelTorrents = torrentDownloads.filter(
+    (item) => item.state === "downloading" || item.state === "paused",
+  );
+  const activeDownloadCount =
+    downloads.filter((item) => item.state === "downloading").length +
+    torrentDownloads.filter((item) => item.state === "downloading").length;
+  const currentDownloadSpeed =
+    downloads
+      .filter((item) => item.state === "downloading")
+      .reduce((total, item) => total + (downloadSpeeds[item.id] ?? 0), 0) +
+    torrentDownloads
+      .filter((item) => item.state === "downloading")
+      .reduce((total, item) => total + item.downloadSpeed, 0);
+  const storagePercent =
+    storageInfo?.totalBytes && storageInfo.freeBytes != null
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            ((storageInfo.totalBytes - storageInfo.freeBytes) / storageInfo.totalBytes) * 100,
+          ),
+        )
+      : null;
+
+  const quickAddGame = async () => {
+    try {
+      const added = await window.nexus!.chooseAndAddGame();
+      if (added) {
+        setLibrary((current) => [...current, added]);
+        setQuickPanelOpen(false);
+        toast.success(`${added.title} added to your library`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add this game");
+    }
+  };
+
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden pb-16">
       <header className="relative z-30 flex h-[76px] items-center justify-between border-b border-white/10 bg-background/45 px-8 backdrop-blur-xl md:px-12">
@@ -476,6 +582,142 @@ function DesktopHomePage() {
           >
             {uiSoundsOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
           </Button>
+          <Sheet open={quickPanelOpen} onOpenChange={setQuickPanelOpen}>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="relative rounded-full text-muted-foreground hover:text-foreground"
+                aria-label="Open quick panel"
+              >
+                <PanelRightOpen className="size-5" />
+                {activeDownloadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                    {activeDownloadCount > 9 ? "9+" : activeDownloadCount}
+                  </span>
+                )}
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="w-[min(92vw,420px)] overflow-y-auto border-white/10 bg-background/95 p-0 backdrop-blur-xl sm:max-w-[420px]">
+              <SheetHeader className="border-b border-border px-6 pt-7 pb-5 text-left">
+                <SheetTitle className="font-display text-xl">Quick panel</SheetTitle>
+                <SheetDescription>Downloads, storage, and quick links.</SheetDescription>
+              </SheetHeader>
+              <div className="space-y-6 p-6">
+                <section className="rounded-2xl border border-border bg-card p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 font-display font-semibold">
+                      <DownloadIcon className="size-4 text-primary" /> Downloads
+                    </div>
+                    <Link
+                      to="/downloads"
+                      onClick={() => setQuickPanelOpen(false)}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Open downloads
+                    </Link>
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {activeDownloadCount > 0
+                      ? `${activeDownloadCount} active · ${formatBytes(currentDownloadSpeed)}/s`
+                      : quickPanelDownloads.length + quickPanelTorrents.length > 0
+                        ? `${quickPanelDownloads.length + quickPanelTorrents.length} paused or waiting`
+                        : "No active downloads"}
+                  </p>
+                  {quickPanelDownloads.length + quickPanelTorrents.length > 0 ? (
+                    <div className="mt-4 space-y-4">
+                      {quickPanelDownloads.slice(0, 3).map((item) => {
+                        const progress = item.totalBytes
+                          ? (item.receivedBytes / item.totalBytes) * 100
+                          : 0;
+                        return (
+                          <div key={item.id}>
+                            <div className="flex items-center justify-between gap-3 text-xs">
+                              <span className="truncate font-medium">{item.title}</span>
+                              <span className="shrink-0 text-muted-foreground">
+                                {item.state === "downloading"
+                                  ? `${formatBytes(downloadSpeeds[item.id] ?? 0)}/s`
+                                  : item.state === "paused"
+                                    ? "Paused"
+                                    : "Queued"}
+                              </span>
+                            </div>
+                            <Progress value={progress} className="mt-2 h-1.5" />
+                          </div>
+                        );
+                      })}
+                      {quickPanelTorrents
+                        .slice(0, Math.max(0, 3 - quickPanelDownloads.length))
+                        .map((item) => (
+                          <div key={item.infoHash}>
+                            <div className="flex items-center justify-between gap-3 text-xs">
+                              <span className="truncate font-medium">{item.name}</span>
+                              <span className="shrink-0 text-muted-foreground">
+                                {item.state === "downloading"
+                                  ? `${formatBytes(item.downloadSpeed)}/s`
+                                  : "Paused"}
+                              </span>
+                            </div>
+                            <Progress value={item.progress * 100} className="mt-2 h-1.5" />
+                          </div>
+                        ))}
+                    </div>
+                  ) : null}
+                </section>
+
+                <section className="rounded-2xl border border-border bg-card p-4">
+                  <div className="flex items-center gap-2 font-display font-semibold">
+                    <HardDrive className="size-4 text-primary" /> Game storage
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {storageInfo?.freeBytes != null
+                      ? `${formatBytes(storageInfo.freeBytes)} free${storageInfo.totalBytes ? ` of ${formatBytes(storageInfo.totalBytes)}` : ""}`
+                      : "Storage details unavailable"}
+                  </p>
+                  {storagePercent != null && (
+                    <Progress value={storagePercent} className="mt-3 h-2" />
+                  )}
+                  <Link
+                    to="/settings"
+                    onClick={() => setQuickPanelOpen(false)}
+                    className="mt-3 inline-block text-xs text-primary hover:underline"
+                  >
+                    Manage storage
+                  </Link>
+                </section>
+
+                <section>
+                  <h3 className="mb-3 text-xs font-semibold tracking-widest text-muted-foreground uppercase">
+                    Quick actions
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      className="justify-start rounded-xl"
+                      onClick={() => void quickAddGame()}
+                    >
+                      <Gamepad2 className="size-4" /> Add a game
+                    </Button>
+                    <Button variant="secondary" className="justify-start rounded-xl" asChild>
+                      <Link to="/library" onClick={() => setQuickPanelOpen(false)}>
+                        <LibraryIcon className="size-4" /> My library
+                      </Link>
+                    </Button>
+                    <Button variant="secondary" className="justify-start rounded-xl" asChild>
+                      <Link to="/explore" onClick={() => setQuickPanelOpen(false)}>
+                        <Info className="size-4" /> Explore
+                      </Link>
+                    </Button>
+                    <Button variant="secondary" className="justify-start rounded-xl" asChild>
+                      <Link to="/settings" onClick={() => setQuickPanelOpen(false)}>
+                        <Settings className="size-4" /> Settings
+                      </Link>
+                    </Button>
+                  </div>
+                </section>
+              </div>
+            </SheetContent>
+          </Sheet>
           <Link
             to="/library"
             className="ml-2 grid size-9 place-items-center rounded-full border border-white/15 bg-white/10 text-xs font-semibold"
@@ -655,6 +897,13 @@ function formatPlaytime(seconds: number): string {
   const minutes = Math.floor((seconds % 3600) / 60);
   if (hours === 0) return `${Math.max(1, minutes)}m`;
   return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return `${(bytes / 1024 ** unitIndex).toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
 function DesktopGameRow({
