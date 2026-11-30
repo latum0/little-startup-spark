@@ -6,6 +6,7 @@ import {
   Info,
   Music,
   Play,
+  Shuffle,
   Star,
   Volume2,
   VolumeX,
@@ -326,6 +327,29 @@ function DesktopHomePage() {
     [displayedLibrary, featured?.id, selectGame],
   );
 
+  const surpriseMe = useCallback(() => {
+    if (loading) return;
+    if (displayedLibrary.length === 0) {
+      toast.info(homeFilter === "favorites" ? "No favorite games to pick from" : "Add an installed game first");
+      return;
+    }
+
+    const choices =
+      displayedLibrary.length > 1
+        ? displayedLibrary.filter((game) => game.id !== featured?.id)
+        : displayedLibrary;
+    const game = choices[Math.floor(Math.random() * choices.length)]!;
+    setFocusedId(game.id);
+    playConsoleSound(uiSoundsOn, true);
+    const index = displayedLibrary.findIndex((item) => item.id === game.id);
+    carouselRef.current?.children[index]?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+    toast.success(`Surprise pick: ${game.title}`);
+  }, [displayedLibrary, featured?.id, homeFilter, loading, uiSoundsOn]);
+
   useEffect(() => {
     let frame = 0;
     let lastDirection: -1 | 0 | 1 = 0;
@@ -415,6 +439,16 @@ function DesktopHomePage() {
               Favorites
             </Button>
           </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="rounded-full"
+            onClick={surpriseMe}
+            disabled={loading}
+            aria-label="Pick a random installed game"
+          >
+            <Shuffle className="mr-1 size-4" /> Surprise me
+          </Button>
           <Button
             variant="ghost"
             size="icon"
