@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, Compass, Download, Home, Library, Search, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { ControllerNavigation } from "@/components/layout/ControllerNavigation";
 
 const nav = [
   { to: "/", label: "Home", icon: Home },
@@ -77,6 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <ControllerNavigation />
     </div>
   );
 }

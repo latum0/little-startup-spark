@@ -110,8 +110,14 @@
   --sidebar-accent-foreground: oklch(0.97 0.01 250);
   --sidebar-border: oklch(1 0 0 / 6%);
   --sidebar-ring: oklch(0.64 0.2 255);
-  --glow: 0 0 0 2px var(--primary), 0 12px 40px -8px color-mix(in oklab, var(--primary) 60%, transparent);
-  --scrim-left: linear-gradient(90deg, var(--background) 0%, color-mix(in oklab, var(--background) 70%, transparent) 40%, transparent 75%);
+  --glow:
+    0 0 0 2px var(--primary), 0 12px 40px -8px color-mix(in oklab, var(--primary) 60%, transparent);
+  --scrim-left: linear-gradient(
+    90deg,
+    var(--background) 0%,
+    color-mix(in oklab, var(--background) 70%, transparent) 40%,
+    transparent 75%
+  );
   --scrim-bottom: linear-gradient(0deg, var(--background) 0%, transparent 60%);
 }
 
@@ -124,9 +130,25 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
 }
 
-@utility scrim-left { background: var(--scrim-left); }
-@utility scrim-bottom { background: var(--scrim-bottom); }
-@utility focus-glow { box-shadow: var(--glow); }
-@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+@utility scrim-left {
+  background: var(--scrim-left);
+}
+@utility scrim-bottom {
+  background: var(--scrim-bottom);
+}
+@utility focus-glow {
+  box-shadow: var(--glow);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

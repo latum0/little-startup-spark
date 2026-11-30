@@ -420,43 +420,6 @@ function DesktopHomePage() {
     void launch(game);
   }, [displayedLibrary, featured?.id, homeFilter, loading, launch, uiSoundsOn]);
 
-  useEffect(() => {
-    let frame = 0;
-    let lastDirection: -1 | 0 | 1 = 0;
-    let repeatAt = 0;
-    let previousConfirm = false;
-    const readController = () => {
-      const controller = navigator.getGamepads?.().find((gamepad) => gamepad?.connected);
-      if (controller) {
-        const axis = controller.axes[0] ?? 0;
-        const direction: -1 | 0 | 1 =
-          controller.buttons[14]?.pressed || axis < -0.55
-            ? -1
-            : controller.buttons[15]?.pressed || axis > 0.55
-              ? 1
-              : 0;
-        const now = performance.now();
-        if (direction && (direction !== lastDirection || now >= repeatAt)) {
-          moveSelection(direction);
-          repeatAt = now + 320;
-        }
-        lastDirection = direction;
-        const confirm = Boolean(controller.buttons[0]?.pressed);
-        if (confirm && !previousConfirm && featured) {
-          if (featured.executablePath) void launch(featured);
-          else void openGameDownload(featured);
-        }
-        previousConfirm = confirm;
-      } else {
-        lastDirection = 0;
-        previousConfirm = false;
-      }
-      frame = requestAnimationFrame(readController);
-    };
-    frame = requestAnimationFrame(readController);
-    return () => cancelAnimationFrame(frame);
-  }, [featured, launch, moveSelection, openGameDownload]);
-
   const quickPanelDownloads = downloads.filter((item) =>
     ["downloading", "queued", "paused"].includes(item.state),
   );
@@ -838,18 +801,7 @@ function DesktopHomePage() {
           </div>
         </div>
       </section>
-      <div
-        className="relative z-10 order-1 px-8 pt-2 md:px-12"
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight") {
-            event.preventDefault();
-            moveSelection(1);
-          } else if (event.key === "ArrowLeft") {
-            event.preventDefault();
-            moveSelection(-1);
-          }
-        }}
-      >
+      <div className="relative z-10 order-1 px-8 pt-2 md:px-12">
         {displayedLibrary.length ? (
           <DesktopGameRow
             title={homeFilter === "installed" ? "Installed games" : "Favorite games"}
