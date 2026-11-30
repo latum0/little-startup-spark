@@ -336,10 +336,15 @@ function DesktopLibraryPage() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
   const [editingGame, setEditingGame] = useState<LibraryGame | null>(null);
-  const [libraryFilter, setLibraryFilter] = useState<"installed" | "favorites" | "finished" | "up-next" | "all">(() => {
+  const [libraryFilter, setLibraryFilter] = useState<
+    "installed" | "favorites" | "finished" | "up-next" | "all"
+  >(() => {
     try {
       const savedFilter = window.localStorage.getItem("nexus-library-filter");
-      return savedFilter === "favorites" || savedFilter === "finished" || savedFilter === "up-next" || savedFilter === "all"
+      return savedFilter === "favorites" ||
+        savedFilter === "finished" ||
+        savedFilter === "up-next" ||
+        savedFilter === "all"
         ? savedFilter
         : "installed";
     } catch {
@@ -475,9 +480,13 @@ function DesktopLibraryPage() {
     try {
       const updated = await window.nexus!.setGameUpNext(game.id, isUpNext);
       setGames((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      toast.success(isUpNext ? `${game.title} added to Up Next` : `${game.title} removed from Up Next`);
+      toast.success(
+        isUpNext ? `${game.title} added to Up Next` : `${game.title} removed from Up Next`,
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : `Could not update ${game.title}'s Up Next status`);
+      toast.error(
+        err instanceof Error ? err.message : `Could not update ${game.title}'s Up Next status`,
+      );
     }
   };
 
@@ -501,24 +510,6 @@ function DesktopLibraryPage() {
       toast.success(`Launched ${game.title}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : `Could not launch ${game.title}`);
-    }
-  };
-
-  const openGameDownload = async (game: LibraryGame) => {
-    try {
-      let slug = game.fitGirlSlug;
-      if (!slug) {
-        const catalog = await window.nexus!.getFitGirlCatalog();
-        const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
-        slug = catalog.find((entry) => normalize(entry.title) === normalize(game.title))?.id;
-      }
-      if (slug) {
-        await navigate({ to: "/games/fitgirl/$slug", params: { slug } });
-      } else {
-        await navigate({ to: "/explore", search: { q: game.title } });
-      }
-    } catch {
-      toast.error("Could not open the game download page");
     }
   };
 
@@ -568,7 +559,7 @@ function DesktopLibraryPage() {
             ? Boolean(game.isFinished)
             : libraryFilter === "up-next"
               ? Boolean(game.isUpNext)
-          : true;
+              : true;
     return matchesFilter && game.title.toLowerCase().includes(query.trim().toLowerCase());
   });
   const menu = (game: LibraryGame) => (
@@ -612,7 +603,9 @@ function DesktopLibraryPage() {
                 await window.nexus!.launchGame(game.id);
                 toast.success(`Launched ${game.title}`);
               } catch (error) {
-                toast.error(error instanceof Error ? error.message : `Could not launch ${game.title}`);
+                toast.error(
+                  error instanceof Error ? error.message : `Could not launch ${game.title}`,
+                );
               }
             }}
           >
@@ -687,7 +680,10 @@ function DesktopLibraryPage() {
               aria-pressed={libraryFilter === "favorites"}
               onClick={() => setLibraryFilter("favorites")}
             >
-              <Star className="mr-1 size-4" fill={libraryFilter === "favorites" ? "currentColor" : "none"} />
+              <Star
+                className="mr-1 size-4"
+                fill={libraryFilter === "favorites" ? "currentColor" : "none"}
+              />
               Favorites
             </Button>
             <Button
@@ -764,11 +760,11 @@ function DesktopLibraryPage() {
               ? "No finished games yet. Mark games as finished from their options menu."
               : libraryFilter === "up-next"
                 ? "Your Up Next list is empty. Add games from their options menu."
-            : libraryFilter === "installed" && games.length > 0
-              ? "No installed games match your search."
-            : games.length
-              ? "No games match your search."
-              : "Your library is empty. Add an installed game or choose a game from Explore."}
+                : libraryFilter === "installed" && games.length > 0
+                  ? "No installed games match your search."
+                  : games.length
+                    ? "No games match your search."
+                    : "Your library is empty. Add an installed game or choose a game from Explore."}
         </p>
       ) : view === "grid" ? (
         <div className="mt-8 grid grid-cols-5 gap-6">
@@ -777,8 +773,8 @@ function DesktopLibraryPage() {
               <button
                 type="button"
                 className="block w-full rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label={`Open ${game.title} download page`}
-                onClick={() => void openGameDownload(game)}
+                aria-label={`Open ${game.title} game hub`}
+                onClick={() => void navigate({ to: "/games/$id", params: { id: game.id } })}
               >
                 {cover(
                   game,
@@ -789,7 +785,7 @@ function DesktopLibraryPage() {
               <button
                 type="button"
                 className="mt-3 text-left font-display text-sm font-semibold hover:text-primary"
-                onClick={() => void openGameDownload(game)}
+                onClick={() => void navigate({ to: "/games/$id", params: { id: game.id } })}
               >
                 {game.title}
               </button>
@@ -833,8 +829,8 @@ function DesktopLibraryPage() {
             <div key={game.id} className="flex items-center gap-5 p-4">
               <button
                 type="button"
-                aria-label={`Open ${game.title} download page`}
-                onClick={() => void openGameDownload(game)}
+                aria-label={`Open ${game.title} game hub`}
+                onClick={() => void navigate({ to: "/games/$id", params: { id: game.id } })}
               >
                 {cover(game, "h-14 w-24 rounded-lg object-cover")}
               </button>
@@ -842,7 +838,7 @@ function DesktopLibraryPage() {
                 <button
                   type="button"
                   className="text-left font-display font-semibold hover:text-primary"
-                  onClick={() => void openGameDownload(game)}
+                  onClick={() => void navigate({ to: "/games/$id", params: { id: game.id } })}
                 >
                   {game.title}
                 </button>

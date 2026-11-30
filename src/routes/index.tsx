@@ -236,9 +236,7 @@ function DesktopHomePage() {
   }, [displayedLibrary, focusedId, lastPlayedGame?.id]);
 
   const featured =
-    displayedLibrary.find((game) => game.id === focusedId) ??
-    lastPlayedGame ??
-    displayedLibrary[0];
+    displayedLibrary.find((game) => game.id === focusedId) ?? lastPlayedGame ?? displayedLibrary[0];
   const isLastPlayedFeatured = Boolean(
     featured && lastPlayedGame && featured.id === lastPlayedGame.id,
   );
@@ -316,7 +314,10 @@ function DesktopHomePage() {
         0,
         displayedLibrary.findIndex((game) => game.id === featured?.id),
       );
-      const nextIndex = Math.max(0, Math.min(displayedLibrary.length - 1, currentIndex + direction));
+      const nextIndex = Math.max(
+        0,
+        Math.min(displayedLibrary.length - 1, currentIndex + direction),
+      );
       selectGame(displayedLibrary[nextIndex]!);
       carouselRef.current?.children[nextIndex]?.scrollIntoView({
         behavior: "smooth",
@@ -438,7 +439,10 @@ function DesktopHomePage() {
               aria-pressed={homeFilter === "favorites"}
               onClick={() => setHomeFilter("favorites")}
             >
-              <Star className="mr-1 size-4" fill={homeFilter === "favorites" ? "currentColor" : "none"} />
+              <Star
+                className="mr-1 size-4"
+                fill={homeFilter === "favorites" ? "currentColor" : "none"}
+              />
               Favorites
             </Button>
           </div>
@@ -551,13 +555,14 @@ function DesktopHomePage() {
               featured &&
               featured.lastPlayedAt &&
               Number.isFinite(Date.parse(featured.lastPlayedAt)) && (
-              <p className="mt-3 text-sm text-foreground/70">
-                Last played {formatDistanceToNow(new Date(featured.lastPlayedAt), { addSuffix: true })}
-                {featured.playtimeSeconds != null && featured.playtimeSeconds > 0 && (
-                  <> · {formatPlaytime(featured.playtimeSeconds)} played</>
-                )}
-              </p>
-            )}
+                <p className="mt-3 text-sm text-foreground/70">
+                  Last played{" "}
+                  {formatDistanceToNow(new Date(featured.lastPlayedAt), { addSuffix: true })}
+                  {featured.playtimeSeconds != null && featured.playtimeSeconds > 0 && (
+                    <> · {formatPlaytime(featured.playtimeSeconds)} played</>
+                  )}
+                </p>
+              )}
             <div className="mt-7 flex gap-3">
               {featured?.executablePath ? (
                 <Button
@@ -572,6 +577,13 @@ function DesktopHomePage() {
                 <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
                   <Link to="/library">
                     <Gamepad2 /> Set up a game
+                  </Link>
+                </Button>
+              )}
+              {featured && (
+                <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
+                  <Link to="/games/$id" params={{ id: featured.id }}>
+                    <Info /> Game hub
                   </Link>
                 </Button>
               )}
