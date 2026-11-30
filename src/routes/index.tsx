@@ -329,15 +329,18 @@ function DesktopHomePage() {
 
   const surpriseMe = useCallback(() => {
     if (loading) return;
-    if (displayedLibrary.length === 0) {
-      toast.info(homeFilter === "favorites" ? "No favorite games to pick from" : "Add an installed game first");
+    const pickFrom = displayedLibrary.filter((game) => Boolean(game.executablePath));
+    if (pickFrom.length === 0) {
+      toast.info(
+        homeFilter === "favorites"
+          ? "Add an installed favorite game first"
+          : "Add an installed game first",
+      );
       return;
     }
 
     const choices =
-      displayedLibrary.length > 1
-        ? displayedLibrary.filter((game) => game.id !== featured?.id)
-        : displayedLibrary;
+      pickFrom.length > 1 ? pickFrom.filter((game) => game.id !== featured?.id) : pickFrom;
     const game = choices[Math.floor(Math.random() * choices.length)]!;
     setFocusedId(game.id);
     playConsoleSound(uiSoundsOn, true);
@@ -347,8 +350,8 @@ function DesktopHomePage() {
       block: "nearest",
       inline: "center",
     });
-    toast.success(`Surprise pick: ${game.title}`);
-  }, [displayedLibrary, featured?.id, homeFilter, loading, uiSoundsOn]);
+    void launch(game);
+  }, [displayedLibrary, featured?.id, homeFilter, loading, launch, uiSoundsOn]);
 
   useEffect(() => {
     let frame = 0;
@@ -445,7 +448,7 @@ function DesktopHomePage() {
             className="rounded-full"
             onClick={surpriseMe}
             disabled={loading}
-            aria-label="Pick a random installed game"
+            aria-label="Launch a random installed game"
           >
             <Shuffle className="mr-1 size-4" /> Surprise me
           </Button>
