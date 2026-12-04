@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FolderOpen, HardDrive } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { FolderOpen, HardDrive, LoaderCircle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -12,7 +12,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import type { AppSettings, StorageInfo } from "../../electron/shared.cjs";
+import type { AppSettings, StorageOverview } from "../../electron/shared.cjs";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -184,25 +184,38 @@ function MockSettingsPage() {
 
 function DesktopSettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [storage, setStorage] = useState<StorageInfo | null>(null);
+  const [storage, setStorage] = useState<StorageOverview | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [version, setVersion] = useState("");
   const [tab, setTab] = useState<"Downloads" | "Game installation" | "Storage" | "About">(
     "Downloads",
   );
 
   useEffect(() => {
-    void Promise.all([
-      window.nexus!.getSettings(),
-      window.nexus!.getStorageInfo(),
-      window.nexus!.getAppVersion(),
-    ])
-      .then(([currentSettings, currentStorage, currentVersion]) => {
+    void Promise.all([window.nexus!.getSettings(), window.nexus!.getAppVersion()])
+      .then(([currentSettings, currentVersion]) => {
         setSettings(currentSettings);
-        setStorage(currentStorage);
         setVersion(currentVersion);
       })
       .catch(() => toast.error("Could not load desktop settings"));
   }, []);
+
+  const scanStorage = useCallback(async () => {
+    setScanning(true);
+    setStorageError(null);
+    try {
+      setStorage(await window.nexus!.getStorageOverview());
+    } catch {
+      setStorageError("Could not scan installed game folders.");
+    } finally {
+      setScanning(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "Storage") void scanStorage();
+  }, [scanStorage, tab]);
 
   const chooseLocation = async (kind: "download" | "install") => {
     if (!settings) return;
@@ -214,7 +227,7 @@ function DesktopSettingsPage() {
         [kind === "download" ? "downloadDirectory" : "installDirectory"]: selected,
       });
       setSettings(updated);
-      setStorage(await window.nexus!.getStorageInfo());
+      if (kind === "install" && tab === "Storage") await scanStorage();
       toast.success("Folder setting saved");
     } catch {
       toast.error("Could not save that folder");
@@ -242,17 +255,148 @@ function DesktopSettingsPage() {
       </SettingLine>
     ),
     Storage: (
-      <SettingLine
-        label="Available storage"
-        hint={settings?.installDirectory ?? "Game installation directory"}
-      >
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <HardDrive className="size-4" />
-          {storage?.freeBytes != null
-            ? `${formatBytes(storage.freeBytes)} free of ${formatBytes(storage.totalBytes ?? 0)}`
-            : "Storage information unavailable"}
+      <div className="py-5">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Storage overview</h2>
+            <p className="mt-1 max-w-xl truncate text-xs text-muted-foreground">
+              Install drive ·{" "}
+              {storage?.installDirectory ?? settings?.installDirectory ?? "Loading…"}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="shrink-0 rounded-full"
+            onClick={() => void scanStorage()}
+            disabled={scanning}
+          >
+            {scanning ? (
+              <LoaderCircle className="mr-1 size-4 animate-spin" />
+            ) : (
+              <RefreshCw className="mr-1 size-4" />
+            )}
+            {scanning ? "Scanning…" : "Scan again"}
+          </Button>
         </div>
-      </SettingLine>
+
+        {storageError && <p className="mt-5 text-sm text-destructive">{storageError}</p>}
+        {!storage && scanning ? (
+          <p className="mt-8 text-sm text-muted-foreground">Checking installed game folders…</p>
+        ) : null}
+        {storage && (
+          <>
+            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+              <StorageStat
+                label="Free on drive"
+                value={storage.freeBytes == null ? "Unavailable" : formatBytes(storage.freeBytes)}
+                icon={<HardDrive className="size-4 text-primary" />}
+              />
+              <StorageStat
+                label="Game folders"
+                value={formatBytes(storage.installedGameBytes)}
+                icon={<FolderOpen className="size-4 text-primary" />}
+              />
+              <StorageStat
+                label="Installed games"
+                value={String(storage.games.length)}
+                icon={<HardDrive className="size-4 text-primary" />}
+              />
+            </div>
+
+            {storage.totalBytes != null && storage.freeBytes != null && storage.totalBytes > 0 && (
+              <div className="mt-5">
+                <div className="mb-2 flex justify-between text-xs text-muted-foreground">
+                  <span>Drive space used</span>
+                  <span>
+                    {formatBytes(Math.max(0, storage.totalBytes - storage.freeBytes))} of{" "}
+                    {formatBytes(storage.totalBytes)}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Drive space used"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      ((storage.totalBytes - storage.freeBytes) / storage.totalBytes) * 100,
+                    ),
+                  )}
+                  className="h-2 overflow-hidden rounded-full bg-secondary"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, ((storage.totalBytes - storage.freeBytes) / storage.totalBytes) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="mt-7">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="font-display font-semibold">Largest game folders</h3>
+                <span className="text-xs text-muted-foreground">Sorted by size</span>
+              </div>
+              {storage.games.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                  No installed game folders were found.
+                </p>
+              ) : (
+                <div className="max-h-[420px] divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                  {[...storage.games]
+                    .sort((a, b) => (b.sizeBytes ?? -1) - (a.sizeBytes ?? -1))
+                    .map((game) => (
+                      <div key={game.id} className="flex items-center gap-3 px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{game.title}</p>
+                          <p
+                            className="truncate text-xs text-muted-foreground"
+                            title={game.installPath}
+                          >
+                            {game.error ?? game.installPath}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                          {game.sizeBytes == null ? "—" : formatBytes(game.sizeBytes)}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="shrink-0 rounded-full"
+                          aria-label={`Open ${game.title} folder`}
+                          onClick={() =>
+                            void window
+                              .nexus!.openGameInstallFolder(game.id)
+                              .catch((error: unknown) =>
+                                toast.error(
+                                  error instanceof Error
+                                    ? error.message
+                                    : "Could not open game folder",
+                                ),
+                              )
+                          }
+                        >
+                          <FolderOpen className="size-4" />
+                        </Button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Folder sizes are scanned from each game’s saved installation path. Linked folders may
+              be excluded.
+              {storage.scannedAt &&
+                ` Last scanned ${new Date(storage.scannedAt).toLocaleString()}.`}
+            </p>
+          </>
+        )}
+      </div>
     ),
     About: (
       <SettingLine label="Version">
@@ -305,6 +449,18 @@ function SettingLine({
         {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       </div>
       {children}
+    </div>
+  );
+}
+
+function StorageStat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-background/40 p-3">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        {icon}
+        {label}
+      </div>
+      <p className="mt-2 font-display text-lg font-semibold">{value}</p>
     </div>
   );
 }
