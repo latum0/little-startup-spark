@@ -68,6 +68,12 @@ const bridge: DesktopBridge = {
   removeGame: (id) => ipcRenderer.invoke("library:remove", id) as Promise<void>,
   uninstallGame: (id) => ipcRenderer.invoke("library:uninstall", id) as Promise<void>,
   launchGame: (id) => ipcRenderer.invoke("library:launch", id) as Promise<void>,
+  chooseSaveFolder: (id) =>
+    ipcRenderer.invoke("library:choose-save-folder", id) as Promise<
+      Awaited<ReturnType<DesktopBridge["chooseSaveFolder"]>>
+    >,
+  openSaveFolder: (id) => ipcRenderer.invoke("library:open-save-folder", id) as Promise<void>,
+  backupGameSaves: (id) => ipcRenderer.invoke("library:backup-saves", id) as Promise<string>,
   getSettings: () =>
     ipcRenderer.invoke("settings:get") as Promise<
       Awaited<ReturnType<DesktopBridge["getSettings"]>>

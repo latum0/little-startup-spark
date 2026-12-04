@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from "electron";
 import type { IpcMainInvokeEvent, OpenDialogOptions, SaveDialogOptions } from "electron";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import {
   basename,
@@ -75,7 +75,8 @@ function getWindowsProcessIds(imageName: string): Promise<Set<number>> {
 }
 
 async function trackWindowsShellLaunchedGame(id: string, imageName: string, before: Set<number>) {
-  const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const delay = (milliseconds: number) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds));
   const deadline = Date.now() + 2 * 60 * 1000;
   let sessionIds = new Set<number>();
   while (Date.now() < deadline) {
@@ -161,7 +162,11 @@ const externalMetadataInput = z.object({
 const gameFavoriteInput = z.object({ id: z.string().min(1).max(200), isFavorite: z.boolean() });
 const gameFinishedInput = z.object({ id: z.string().min(1).max(200), isFinished: z.boolean() });
 const gameUpNextInput = z.object({ id: z.string().min(1).max(200), isUpNext: z.boolean() });
-const fitGirlSlugInput = z.string().min(1).max(200).regex(/^[a-z0-9][a-z0-9-]*$/i);
+const fitGirlSlugInput = z
+  .string()
+  .min(1)
+  .max(200)
+  .regex(/^[a-z0-9][a-z0-9-]*$/i);
 const gameDownloadTitleInput = z.string().trim().min(1).max(200);
 const torrentUrlInput = z
   .string()
@@ -511,7 +516,11 @@ function monitorInstallerProcess(
   });
 }
 
-function launchSetupAndTrackCompletion(setupPath: string, savePath: string, gameTitle: string): void {
+function launchSetupAndTrackCompletion(
+  setupPath: string,
+  savePath: string,
+  gameTitle: string,
+): void {
   const installer = spawn(setupPath, [], {
     cwd: dirname(setupPath),
     stdio: "ignore",
@@ -591,6 +600,58 @@ function registerIpcHandlers(): void {
     if (!executable) throw new Error("Executable selection was cancelled.");
     return database.setExecutable(id, executable, dirname(executable));
   });
+  registerHandler("library:choose-save-folder", gameIdInput, async (id, event) => {
+    const game = database.getGame(id);
+    if (!game) throw new Error("Game not found");
+    const options: OpenDialogOptions = {
+      title: `Choose ${game.title} save folder`,
+      properties: ["openDirectory"],
+      ...(game.savePath ? { defaultPath: game.savePath } : {}),
+    };
+    const parent = getMainWindow(event);
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options);
+    const folder = result.canceled ? null : (result.filePaths[0] ?? null);
+    if (!folder) throw new Error("Save folder selection was cancelled.");
+    if (!(await stat(folder).catch(() => null))?.isDirectory()) {
+      throw new Error("Choose an existing save folder.");
+    }
+    return database.setSavePath(id, folder);
+  });
+  registerHandler("library:open-save-folder", gameIdInput, async (id) => {
+    const game = database.getGame(id);
+    if (!game?.savePath) throw new Error("Choose a save folder first.");
+    if (!(await stat(game.savePath).catch(() => null))?.isDirectory()) {
+      throw new Error("The saved folder can’t be found. Choose it again.");
+    }
+    const error = await shell.openPath(game.savePath);
+    if (error) throw new Error(error);
+  });
+  registerHandler("library:backup-saves", gameIdInput, async (id) => {
+    const game = database.getGame(id);
+    if (!game?.savePath) throw new Error("Choose a save folder first.");
+    const source = resolve(game.savePath);
+    if (!(await stat(source).catch(() => null))?.isDirectory()) {
+      throw new Error("The saved folder can’t be found. Choose it again.");
+    }
+    const backupRoot = join(app.getPath("userData"), "save-backups");
+    const pathFromSource = relative(source, backupRoot);
+    if (
+      pathFromSource === "" ||
+      (!pathFromSource.startsWith(`..${sep}`) &&
+        pathFromSource !== ".." &&
+        !isAbsolute(pathFromSource))
+    ) {
+      throw new Error("The save folder contains NEXUS’s backup location. Choose a smaller folder.");
+    }
+    const safeTitle = safeGameFolderName(game.title);
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const destination = join(backupRoot, safeTitle, timestamp);
+    await mkdir(dirname(destination), { recursive: true });
+    await cp(source, destination, { recursive: true, errorOnExist: true, force: false });
+    return destination;
+  });
   registerHandler("library:remove", gameIdInput, (id) => database.removeGame(id));
   registerHandler("library:uninstall", gameIdInput, async (id) => {
     const game = database.getGame(id);
@@ -632,9 +693,12 @@ function registerIpcHandlers(): void {
       database.saveFitGirlGameDetail(localDetail);
     }
     const savedDetail = database.getFitGirlGameDetail(slug) ?? detail;
-    const existing = database.getGames().find(
-      (entry) => entry.title.trim().toLocaleLowerCase() === detail.title.trim().toLocaleLowerCase(),
-    );
+    const existing = database
+      .getGames()
+      .find(
+        (entry) =>
+          entry.title.trim().toLocaleLowerCase() === detail.title.trim().toLocaleLowerCase(),
+      );
     if (existing) {
       database.setFavorite(existing.id, true);
       const associated = database.setFitGirlSlug(existing.id, slug);
@@ -670,9 +734,12 @@ function registerIpcHandlers(): void {
       database.saveFitGirlGameDetail(localDetail);
     }
     const savedDetail = database.getFitGirlGameDetail(slug) ?? detail;
-    const existing = database.getGames().find(
-      (entry) => entry.title.trim().toLocaleLowerCase() === detail.title.trim().toLocaleLowerCase(),
-    );
+    const existing = database
+      .getGames()
+      .find(
+        (entry) =>
+          entry.title.trim().toLocaleLowerCase() === detail.title.trim().toLocaleLowerCase(),
+      );
     if (existing) {
       const associated = database.setFitGirlSlug(existing.id, slug);
       const queued = database.setUpNext(associated.id, true);
@@ -793,14 +860,17 @@ function registerIpcHandlers(): void {
           game.title,
           fitGirlGames.map((item, index) => ({ id: index + 1, name: item.title })),
         );
-        const fitGirlMatch = fitGirlMatches.find((item) => isConfidentSteamMatch(item.score, game.title));
+        const fitGirlMatch = fitGirlMatches.find((item) =>
+          isConfidentSteamMatch(item.score, game.title),
+        );
         const summary = fitGirlMatch
           ? fitGirlGames.find((item) => item.title === fitGirlMatch.name)
           : undefined;
         if (summary) {
-          const urls = kind === "cover"
-            ? [summary.cover]
-            : (await fitGirlCatalog.getGameDetail(summary.id)).screenshots;
+          const urls =
+            kind === "cover"
+              ? [summary.cover]
+              : (await fitGirlCatalog.getGameDetail(summary.id)).screenshots;
           for (const url of urls.filter(Boolean)) {
             const cached = await cacheRemoteArtwork(url, `${kind}-${game.id}`);
             if (cached) {
@@ -814,11 +884,20 @@ function registerIpcHandlers(): void {
         // The secondary, unsigned source is best-effort; keep the actionable Steam error.
       }
       if (!ranked.length) {
-        throw new Error(reachedSteam
-          ? "Steam couldn't find this game and FitGirl had no matching artwork. Try the game's full store title, or choose an image from your device."
-          : "Steam artwork search could not be reached. Check your connection and try again, or choose an image from your device.");
+        throw new Error(
+          reachedSteam
+            ? "Steam couldn't find this game and FitGirl had no matching artwork. Try the game's full store title, or choose an image from your device."
+            : "Steam artwork search could not be reached. Check your connection and try again, or choose an image from your device.",
+        );
       }
-      throw new Error(`Steam returned similar titles (${ranked.slice(0, 3).map((r) => r.name).join(", ")}) but none were a safe match. Edit the library title to the game's store title and retry.`);
+      throw new Error(
+        `Steam returned similar titles (${ranked
+          .slice(0, 3)
+          .map((r) => r.name)
+          .join(
+            ", ",
+          )}) but none were a safe match. Edit the library title to the game's store title and retry.`,
+      );
     }
     for (const result of ranked.filter((item) => item.score >= candidate.score - 0.2).slice(0, 5)) {
       try {
@@ -827,26 +906,36 @@ function registerIpcHandlers(): void {
           { signal: AbortSignal.timeout(12000) },
         );
         if (!response.ok) continue;
-        const details = (await response.json()) as Record<string, {
-          success?: boolean;
-          data?: {
-            background_raw?: string;
-            background?: string;
-            header_image?: string;
-            library_capsule?: string;
-            screenshots?: { path_full?: string }[];
-          };
-        }>;
+        const details = (await response.json()) as Record<
+          string,
+          {
+            success?: boolean;
+            data?: {
+              background_raw?: string;
+              background?: string;
+              header_image?: string;
+              library_capsule?: string;
+              screenshots?: { path_full?: string }[];
+            };
+          }
+        >;
         const data = details[String(result.id)];
         if (!data?.success) continue;
-        const urls = kind === "cover"
-          ? [data.data?.library_capsule, data.data?.header_image,
-              `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/library_600x900.jpg`,
-              `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/header.jpg`]
-          : [data.data?.background_raw, data.data?.background,
-              ...(data.data?.screenshots ?? []).map((shot) => shot.path_full),
-              `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/library_hero.jpg`,
-              data.data?.header_image];
+        const urls =
+          kind === "cover"
+            ? [
+                data.data?.library_capsule,
+                data.data?.header_image,
+                `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/library_600x900.jpg`,
+                `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/header.jpg`,
+              ]
+            : [
+                data.data?.background_raw,
+                data.data?.background,
+                ...(data.data?.screenshots ?? []).map((shot) => shot.path_full),
+                `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/library_hero.jpg`,
+                data.data?.header_image,
+              ];
         for (const url of [...new Set(urls.filter((value): value is string => Boolean(value)))]) {
           const cached = await cacheRemoteArtwork(url, `${kind}-${game.id}`);
           if (cached) {
@@ -859,10 +948,14 @@ function registerIpcHandlers(): void {
         // Incomplete Steam data or one unavailable image should not end the search.
       }
     }
-    throw new Error(`Steam matched ${candidate.name} but didn't provide a downloadable ${kind} image. You can choose one from your device.`);
+    throw new Error(
+      `Steam matched ${candidate.name} but didn't provide a downloadable ${kind} image. You can choose one from your device.`,
+    );
   };
   registerHandler("library:find-cover", gameIdInput, (id) => findSteamArtwork(id, "cover"));
-  registerHandler("library:find-background", gameIdInput, (id) => findSteamArtwork(id, "background"));
+  registerHandler("library:find-background", gameIdInput, (id) =>
+    findSteamArtwork(id, "background"),
+  );
   registerHandler("library:launch", gameIdInput, async (id) => {
     const game = database.getGame(id);
     if (!game?.executablePath || !existsSync(game.executablePath))

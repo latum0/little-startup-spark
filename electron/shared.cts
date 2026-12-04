@@ -14,6 +14,7 @@ export interface LibraryGame {
   fitGirlSlug?: string | null;
   executablePath: string | null;
   installPath: string | null;
+  savePath?: string | null;
   lastPlayedAt: string | null;
   playtimeSeconds?: number;
   createdAt: string;
@@ -145,6 +146,9 @@ export interface DesktopBridge {
   removeGame(id: string): Promise<void>;
   uninstallGame(id: string): Promise<void>;
   launchGame(id: string): Promise<void>;
+  chooseSaveFolder(id: string): Promise<LibraryGame>;
+  openSaveFolder(id: string): Promise<void>;
+  backupGameSaves(id: string): Promise<string>;
   getSettings(): Promise<AppSettings>;
   getStorageInfo(): Promise<StorageInfo>;
   chooseDirectory(kind: "download" | "install"): Promise<string | null>;

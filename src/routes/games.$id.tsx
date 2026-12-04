@@ -1,11 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Archive,
   Ban,
   BookmarkPlus,
   Check,
   Download,
   ExternalLink,
+  FolderOpen,
   Heart,
   Image,
   Play,
@@ -445,6 +447,74 @@ function DesktopGameHub({ id }: { id: string }) {
               >
                 <Image className="size-4" /> Choose home background
               </Button>
+            </div>
+          </section>
+          <section className="rounded-2xl border border-border bg-card p-5">
+            <h2 className="font-display font-semibold">Save data</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Choose the folder where this game stores its saves. NEXUS can open it or make a dated
+              backup.
+            </p>
+            {game.savePath && (
+              <p className="mt-3 break-all rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+                {game.savePath}
+              </p>
+            )}
+            <div className="mt-4 flex flex-col gap-2">
+              <Button
+                variant="secondary"
+                className="justify-start rounded-full"
+                onClick={() =>
+                  void updateGame(
+                    (current) => window.nexus!.chooseSaveFolder(current.id),
+                    "Save folder saved",
+                  )
+                }
+                disabled={busy}
+              >
+                <FolderOpen className="size-4" />{" "}
+                {game.savePath ? "Change save folder" : "Choose save folder"}
+              </Button>
+              {game.savePath && (
+                <>
+                  <Button
+                    variant="secondary"
+                    className="justify-start rounded-full"
+                    onClick={() =>
+                      void window
+                        .nexus!.openSaveFolder(game.id)
+                        .catch((error: unknown) =>
+                          toast.error(
+                            error instanceof Error ? error.message : "Could not open save folder",
+                          ),
+                        )
+                    }
+                    disabled={busy}
+                  >
+                    <ExternalLink className="size-4" /> Open save folder
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="justify-start rounded-full"
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        const backupPath = await window.nexus!.backupGameSaves(game.id);
+                        toast.success(`Save backup created at ${backupPath}`);
+                      } catch (error) {
+                        toast.error(
+                          error instanceof Error ? error.message : "Could not back up saves",
+                        );
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    disabled={busy}
+                  >
+                    <Archive className="size-4" /> Back up saves
+                  </Button>
+                </>
+              )}
             </div>
           </section>
           {game.executablePath && (

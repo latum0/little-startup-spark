@@ -127,6 +127,7 @@ export class NexusDatabase {
         fitgirl_slug TEXT,
         executable_path TEXT,
         install_path TEXT,
+        save_path TEXT,
         last_played_at TEXT,
         playtime_seconds INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
@@ -177,6 +178,9 @@ export class NexusDatabase {
     if (!gameColumns.some((column) => column.name === "fitgirl_slug")) {
       this.db.exec("ALTER TABLE games ADD COLUMN fitgirl_slug TEXT");
     }
+    if (!gameColumns.some((column) => column.name === "save_path")) {
+      this.db.exec("ALTER TABLE games ADD COLUMN save_path TEXT");
+    }
     this.db.prepare("UPDATE downloads SET state = 'cancelled' WHERE state = 'downloading'").run();
   }
 
@@ -189,7 +193,7 @@ export class NexusDatabase {
       is_finished AS isFinished,
       is_up_next AS isUpNext,
       fitgirl_slug AS fitGirlSlug,
-      executable_path AS executablePath, install_path AS installPath,
+      executable_path AS executablePath, install_path AS installPath, save_path AS savePath,
       last_played_at AS lastPlayedAt, playtime_seconds AS playtimeSeconds,
       created_at AS createdAt FROM games ORDER BY title COLLATE NOCASE`,
       )
@@ -215,7 +219,7 @@ export class NexusDatabase {
       is_finished AS isFinished,
       is_up_next AS isUpNext,
       fitgirl_slug AS fitGirlSlug,
-      executable_path AS executablePath, install_path AS installPath,
+      executable_path AS executablePath, install_path AS installPath, save_path AS savePath,
       last_played_at AS lastPlayedAt, playtime_seconds AS playtimeSeconds,
       created_at AS createdAt FROM games WHERE id = ?`,
       )
@@ -257,6 +261,13 @@ export class NexusDatabase {
     this.db
       .prepare("UPDATE games SET executable_path = ?, install_path = ? WHERE id = ?")
       .run(executablePath, installPath, id);
+    const game = this.getGame(id);
+    if (!game) throw new Error("Game not found");
+    return game;
+  }
+
+  setSavePath(id: string, savePath: string): LibraryGame {
+    this.db.prepare("UPDATE games SET save_path = ? WHERE id = ?").run(savePath, id);
     const game = this.getGame(id);
     if (!game) throw new Error("Game not found");
     return game;
@@ -351,7 +362,8 @@ export class NexusDatabase {
 
   addPlaytime(id: string, seconds: number): void {
     if (seconds <= 0) return;
-    this.db.prepare("UPDATE games SET playtime_seconds = playtime_seconds + ? WHERE id = ?")
+    this.db
+      .prepare("UPDATE games SET playtime_seconds = playtime_seconds + ? WHERE id = ?")
       .run(Math.floor(seconds), id);
   }
 
