@@ -132,6 +132,12 @@ function registerHandler<T>(
 
 const noInput = z.undefined();
 const gameIdInput = z.string().uuid();
+const collectionNameInput = z.string().trim().min(1).max(40);
+const collectionRenameInput = z.object({ id: z.string().uuid(), name: collectionNameInput });
+const collectionMembershipInput = z.object({
+  collectionId: z.string().uuid(),
+  gameId: z.string().uuid(),
+});
 const directoryKindInput = z.enum(["download", "install"]);
 const settingsInput = z.object({
   downloadDirectory: z.string().min(1).max(2048),
@@ -556,6 +562,36 @@ function launchSetupAndTrackCompletion(
 function registerIpcHandlers(): void {
   registerHandler("app:version", noInput, () => app.getVersion());
   registerHandler("library:list", noInput, () => database.getGames());
+  registerHandler("collections:list", noInput, () => database.getCollections());
+  registerHandler("collections:create", collectionNameInput, (name) => {
+    if (database.getCollections().some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+      throw new Error("A collection with that name already exists.");
+    }
+    return database.createCollection(randomUUID(), name);
+  });
+  registerHandler("collections:rename", collectionRenameInput, ({ id, name }) => {
+    if (
+      database
+        .getCollections()
+        .some((item) => item.id !== id && item.name.toLowerCase() === name.toLowerCase())
+    ) {
+      throw new Error("A collection with that name already exists.");
+    }
+    return database.renameCollection(id, name);
+  });
+  registerHandler("collections:delete", gameIdInput, (id) => database.deleteCollection(id));
+  registerHandler("collections:add-game", collectionMembershipInput, ({ collectionId, gameId }) => {
+    if (!database.getCollections().some((collection) => collection.id === collectionId)) {
+      throw new Error("Collection not found");
+    }
+    if (!database.getGame(gameId)) throw new Error("Game not found");
+    database.addGameToCollection(collectionId, gameId);
+  });
+  registerHandler(
+    "collections:remove-game",
+    collectionMembershipInput,
+    ({ collectionId, gameId }) => database.removeGameFromCollection(collectionId, gameId),
+  );
   registerHandler("library:add-from-dialog", noInput, async (_input, event) => {
     const executable = await selectExecutable(getMainWindow(event));
     if (!executable) return null;

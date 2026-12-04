@@ -5,6 +5,23 @@ const bridge: DesktopBridge = {
   getAppVersion: () => ipcRenderer.invoke("app:version") as Promise<string>,
   getLibrary: () =>
     ipcRenderer.invoke("library:list") as Promise<Awaited<ReturnType<DesktopBridge["getLibrary"]>>>,
+  getCollections: () =>
+    ipcRenderer.invoke("collections:list") as Promise<
+      Awaited<ReturnType<DesktopBridge["getCollections"]>>
+    >,
+  createCollection: (name) =>
+    ipcRenderer.invoke("collections:create", name) as Promise<
+      Awaited<ReturnType<DesktopBridge["createCollection"]>>
+    >,
+  renameCollection: (id, name) =>
+    ipcRenderer.invoke("collections:rename", { id, name }) as Promise<
+      Awaited<ReturnType<DesktopBridge["renameCollection"]>>
+    >,
+  deleteCollection: (id) => ipcRenderer.invoke("collections:delete", id) as Promise<void>,
+  addGameToCollection: (collectionId, gameId) =>
+    ipcRenderer.invoke("collections:add-game", { collectionId, gameId }) as Promise<void>,
+  removeGameFromCollection: (collectionId, gameId) =>
+    ipcRenderer.invoke("collections:remove-game", { collectionId, gameId }) as Promise<void>,
   chooseAndAddGame: () =>
     ipcRenderer.invoke("library:add-from-dialog") as Promise<
       Awaited<ReturnType<DesktopBridge["chooseAndAddGame"]>>

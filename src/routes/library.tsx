@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Gamepad2,
   CheckCircle2,
+  Folder,
+  FolderPlus,
   Image,
   LayoutGrid,
   List,
@@ -31,9 +33,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { getGame, installedGames } from "@/data/mockGames";
 import { cn } from "@/lib/utils";
-import type { GameMetadataInput, LibraryGame } from "../../electron/shared.cjs";
+import type { GameCollection, GameMetadataInput, LibraryGame } from "../../electron/shared.cjs";
 
 export const Route = createFileRoute("/library")({
   head: () => ({
@@ -332,6 +335,12 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function DesktopLibraryPage() {
   const navigate = useNavigate();
   const [games, setGames] = useState<LibraryGame[]>([]);
+  const [collections, setCollections] = useState<GameCollection[]>([]);
+  const [collectionViewId, setCollectionViewId] = useState<string | null>(null);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [collectionGame, setCollectionGame] = useState<LibraryGame | null>(null);
+  const [newCollectionName, setNewCollectionName] = useState("");
+  const [collectionNameDrafts, setCollectionNameDrafts] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
@@ -362,7 +371,12 @@ function DesktopLibraryPage() {
 
   const refresh = async () => {
     try {
-      setGames(await window.nexus!.getLibrary());
+      const [library, savedCollections] = await Promise.all([
+        window.nexus!.getLibrary(),
+        window.nexus!.getCollections(),
+      ]);
+      setGames(library);
+      setCollections(savedCollections);
     } catch {
       toast.error("Could not load your library");
     } finally {
@@ -373,6 +387,82 @@ function DesktopLibraryPage() {
   useEffect(() => {
     void refresh();
   }, []);
+
+  useEffect(() => {
+    setCollectionNameDrafts(
+      Object.fromEntries(collections.map((collection) => [collection.id, collection.name])),
+    );
+    if (collectionViewId && !collections.some((collection) => collection.id === collectionViewId)) {
+      setCollectionViewId(null);
+    }
+  }, [collections, collectionViewId]);
+
+  const createCollection = async () => {
+    const name = newCollectionName.trim();
+    if (!name) return;
+    try {
+      const collection = await window.nexus!.createCollection(name);
+      setCollections((current) =>
+        [...current, collection].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setNewCollectionName("");
+      toast.success(`${collection.name} collection created`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create collection");
+    }
+  };
+
+  const renameCollection = async (collection: GameCollection) => {
+    const name = collectionNameDrafts[collection.id]?.trim();
+    if (!name || name === collection.name) return;
+    try {
+      const updated = await window.nexus!.renameCollection(collection.id, name);
+      setCollections((current) =>
+        current
+          .map((item) => (item.id === updated.id ? updated : item))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      toast.success("Collection renamed");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not rename collection");
+    }
+  };
+
+  const deleteCollection = async (collection: GameCollection) => {
+    if (
+      !window.confirm(
+        `Delete the “${collection.name}” collection? Your games will stay in your library.`,
+      )
+    )
+      return;
+    try {
+      await window.nexus!.deleteCollection(collection.id);
+      setCollections((current) => current.filter((item) => item.id !== collection.id));
+      toast.success("Collection deleted");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete collection");
+    }
+  };
+
+  const toggleGameInCollection = async (
+    collection: GameCollection,
+    game: LibraryGame,
+    checked: boolean,
+  ) => {
+    try {
+      if (checked) await window.nexus!.addGameToCollection(collection.id, game.id);
+      else await window.nexus!.removeGameFromCollection(collection.id, game.id);
+      const updatedCollections = await window.nexus!.getCollections();
+      setCollections(updatedCollections);
+      toast.success(
+        checked
+          ? `Added ${game.title} to ${collection.name}`
+          : `Removed ${game.title} from ${collection.name}`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update collection");
+    }
+  };
 
   const addGame = async () => {
     try {
@@ -550,6 +640,13 @@ function DesktopLibraryPage() {
   };
 
   const filtered = games.filter((game) => {
+    if (collectionViewId) {
+      const collection = collections.find((item) => item.id === collectionViewId);
+      return (
+        Boolean(collection?.gameIds.includes(game.id)) &&
+        game.title.toLowerCase().includes(query.trim().toLowerCase())
+      );
+    }
     const matchesFilter =
       libraryFilter === "installed"
         ? Boolean(game.executablePath)
@@ -582,6 +679,9 @@ function DesktopLibraryPage() {
         <DropdownMenuItem onClick={() => void setUpNext(game, !game.isUpNext)}>
           <ListChecks className="mr-2 size-4" />
           {game.isUpNext ? "Remove from Up Next" : "Add to Up Next"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setCollectionGame(game)}>
+          <FolderPlus className="mr-2 size-4" /> Add to collection…
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setEditingGame(game)}>Edit information</DropdownMenuItem>
         <DropdownMenuItem onClick={() => void updateCover(game)}>
@@ -659,7 +759,10 @@ function DesktopLibraryPage() {
               variant={libraryFilter === "up-next" ? "default" : "ghost"}
               className="rounded-full"
               aria-pressed={libraryFilter === "up-next"}
-              onClick={() => setLibraryFilter("up-next")}
+              onClick={() => {
+                setCollectionViewId(null);
+                setLibraryFilter("up-next");
+              }}
             >
               <ListChecks className="mr-1 size-4" />
               Up Next
@@ -669,7 +772,10 @@ function DesktopLibraryPage() {
               variant={libraryFilter === "installed" ? "default" : "ghost"}
               className="rounded-full"
               aria-pressed={libraryFilter === "installed"}
-              onClick={() => setLibraryFilter("installed")}
+              onClick={() => {
+                setCollectionViewId(null);
+                setLibraryFilter("installed");
+              }}
             >
               Installed
             </Button>
@@ -678,7 +784,10 @@ function DesktopLibraryPage() {
               variant={libraryFilter === "favorites" ? "default" : "ghost"}
               className="rounded-full"
               aria-pressed={libraryFilter === "favorites"}
-              onClick={() => setLibraryFilter("favorites")}
+              onClick={() => {
+                setCollectionViewId(null);
+                setLibraryFilter("favorites");
+              }}
             >
               <Star
                 className="mr-1 size-4"
@@ -691,7 +800,10 @@ function DesktopLibraryPage() {
               variant={libraryFilter === "finished" ? "default" : "ghost"}
               className="rounded-full"
               aria-pressed={libraryFilter === "finished"}
-              onClick={() => setLibraryFilter("finished")}
+              onClick={() => {
+                setCollectionViewId(null);
+                setLibraryFilter("finished");
+              }}
             >
               <CheckCircle2 className="mr-1 size-4" />
               Finished
@@ -701,7 +813,10 @@ function DesktopLibraryPage() {
               variant={libraryFilter === "all" ? "default" : "ghost"}
               className="rounded-full"
               aria-pressed={libraryFilter === "all"}
-              onClick={() => setLibraryFilter("all")}
+              onClick={() => {
+                setCollectionViewId(null);
+                setLibraryFilter("all");
+              }}
             >
               All games
             </Button>
@@ -750,21 +865,62 @@ function DesktopLibraryPage() {
           </DropdownMenu>
         </div>
       </div>
+      <div className="mt-6 flex items-center gap-2 overflow-x-auto pb-1">
+        <Folder className="size-4 shrink-0 text-muted-foreground" />
+        <span className="mr-1 shrink-0 text-sm text-muted-foreground">Collections</span>
+        <Button
+          size="sm"
+          variant={collectionViewId === null ? "default" : "secondary"}
+          className="shrink-0 rounded-full"
+          aria-pressed={collectionViewId === null}
+          onClick={() => {
+            setCollectionViewId(null);
+            setLibraryFilter("all");
+          }}
+        >
+          All library
+        </Button>
+        {collections.map((collection) => (
+          <Button
+            key={collection.id}
+            size="sm"
+            variant={collectionViewId === collection.id ? "default" : "secondary"}
+            className="shrink-0 rounded-full"
+            aria-pressed={collectionViewId === collection.id}
+            onClick={() => {
+              setCollectionViewId(collection.id);
+              setLibraryFilter("all");
+            }}
+          >
+            {collection.name} <span className="ml-1 opacity-70">{collection.gameIds.length}</span>
+          </Button>
+        ))}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="shrink-0 rounded-full"
+          onClick={() => setCollectionsOpen(true)}
+        >
+          <FolderPlus className="mr-1 size-4" /> Manage
+        </Button>
+      </div>
       {loading ? (
         <p className="mt-12 text-center text-muted-foreground">Loading library…</p>
       ) : filtered.length === 0 ? (
         <p className="mt-16 text-center text-muted-foreground">
-          {libraryFilter === "favorites"
-            ? "No favorites yet. Add games from FitGirl in Explore."
-            : libraryFilter === "finished"
-              ? "No finished games yet. Mark games as finished from their options menu."
-              : libraryFilter === "up-next"
-                ? "Your Up Next list is empty. Add games from their options menu."
-                : libraryFilter === "installed" && games.length > 0
-                  ? "No installed games match your search."
-                  : games.length
-                    ? "No games match your search."
-                    : "Your library is empty. Add an installed game or choose a game from Explore."}
+          {collectionViewId
+            ? "This collection is empty. Open a game's options menu and choose Add to collection."
+            : libraryFilter === "favorites"
+              ? "No favorites yet. Add games from FitGirl in Explore."
+              : libraryFilter === "finished"
+                ? "No finished games yet. Mark games as finished from their options menu."
+                : libraryFilter === "up-next"
+                  ? "Your Up Next list is empty. Add games from their options menu."
+                  : libraryFilter === "installed" && games.length > 0
+                    ? "No installed games match your search."
+                    : games.length
+                      ? "No games match your search."
+                      : "Your library is empty. Add an installed game or choose a game from Explore."}
         </p>
       ) : view === "grid" ? (
         <div className="mt-8 grid grid-cols-5 gap-6">
@@ -878,6 +1034,118 @@ function DesktopLibraryPage() {
         onClose={() => setEditingGame(null)}
         onSave={saveGameDetails}
       />
+      <Dialog open={collectionsOpen} onOpenChange={setCollectionsOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Manage collections</DialogTitle>
+          </DialogHeader>
+          <div className="flex gap-2">
+            <Input
+              value={newCollectionName}
+              onChange={(event) => setNewCollectionName(event.target.value)}
+              placeholder="Collection name"
+              maxLength={40}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void createCollection();
+                }
+              }}
+            />
+            <Button className="shrink-0 rounded-full" onClick={() => void createCollection()}>
+              Create
+            </Button>
+          </div>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {collections.length === 0 ? (
+              <p className="py-5 text-center text-sm text-muted-foreground">No collections yet.</p>
+            ) : (
+              collections.map((collection) => (
+                <div
+                  key={collection.id}
+                  className="flex items-center gap-2 rounded-xl border border-border p-2"
+                >
+                  <Input
+                    value={collectionNameDrafts[collection.id] ?? collection.name}
+                    onChange={(event) =>
+                      setCollectionNameDrafts((drafts) => ({
+                        ...drafts,
+                        [collection.id]: event.target.value,
+                      }))
+                    }
+                    maxLength={40}
+                    aria-label={`Rename ${collection.name}`}
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="rounded-full"
+                    onClick={() => void renameCollection(collection)}
+                    disabled={
+                      !collectionNameDrafts[collection.id]?.trim() ||
+                      collectionNameDrafts[collection.id]?.trim() === collection.name
+                    }
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="rounded-full text-destructive"
+                    onClick={() => void deleteCollection(collection)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!collectionGame} onOpenChange={(open) => !open && setCollectionGame(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add {collectionGame?.title} to collections</DialogTitle>
+          </DialogHeader>
+          {collections.length === 0 ? (
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <p>Create a collection first to organize games.</p>
+              <Button
+                className="rounded-full"
+                onClick={() => {
+                  setCollectionGame(null);
+                  setCollectionsOpen(true);
+                }}
+              >
+                <FolderPlus className="mr-2 size-4" /> Create collection
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {collections.map((collection) => (
+                <label
+                  key={collection.id}
+                  className="flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3"
+                >
+                  <Checkbox
+                    checked={Boolean(
+                      collectionGame && collection.gameIds.includes(collectionGame.id),
+                    )}
+                    onCheckedChange={(checked) => {
+                      if (collectionGame)
+                        void toggleGameInCollection(collection, collectionGame, checked === true);
+                    }}
+                  />
+                  <span className="flex-1 font-medium">{collection.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {collection.gameIds.length} games
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

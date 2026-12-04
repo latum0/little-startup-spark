@@ -6,6 +6,7 @@ import type {
   GameMetadataInput,
   LibraryGame,
   FitGirlGameDetail,
+  GameCollection,
   MetadataRecord,
 } from "./shared.cjs";
 
@@ -148,6 +149,16 @@ export class NexusDatabase {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS collections (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS collection_games (
+        collection_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        PRIMARY KEY (collection_id, game_id)
+      );
       CREATE TABLE IF NOT EXISTS metadata_cache (
         cache_key TEXT PRIMARY KEY,
         payload TEXT NOT NULL,
@@ -208,6 +219,54 @@ export class NexusDatabase {
       isFinished: Boolean(game.isFinished),
       isUpNext: Boolean(game.isUpNext),
     }));
+  }
+
+  getCollections(): GameCollection[] {
+    const collections = this.db
+      .prepare(
+        "SELECT id, name, created_at AS createdAt FROM collections ORDER BY name COLLATE NOCASE",
+      )
+      .all() as unknown as Omit<GameCollection, "gameIds">[];
+    const memberships = this.db
+      .prepare("SELECT collection_id AS collectionId, game_id AS gameId FROM collection_games")
+      .all() as { collectionId: string; gameId: string }[];
+    return collections.map((collection) => ({
+      ...collection,
+      gameIds: memberships
+        .filter((membership) => membership.collectionId === collection.id)
+        .map((membership) => membership.gameId),
+    }));
+  }
+
+  createCollection(id: string, name: string): GameCollection {
+    this.db
+      .prepare("INSERT INTO collections (id, name, created_at) VALUES (?, ?, ?)")
+      .run(id, name, new Date().toISOString());
+    return this.getCollections().find((collection) => collection.id === id)!;
+  }
+
+  renameCollection(id: string, name: string): GameCollection {
+    this.db.prepare("UPDATE collections SET name = ? WHERE id = ?").run(name, id);
+    const collection = this.getCollections().find((item) => item.id === id);
+    if (!collection) throw new Error("Collection not found");
+    return collection;
+  }
+
+  deleteCollection(id: string): void {
+    this.db.prepare("DELETE FROM collection_games WHERE collection_id = ?").run(id);
+    this.db.prepare("DELETE FROM collections WHERE id = ?").run(id);
+  }
+
+  addGameToCollection(collectionId: string, gameId: string): void {
+    this.db
+      .prepare("INSERT OR IGNORE INTO collection_games (collection_id, game_id) VALUES (?, ?)")
+      .run(collectionId, gameId);
+  }
+
+  removeGameFromCollection(collectionId: string, gameId: string): void {
+    this.db
+      .prepare("DELETE FROM collection_games WHERE collection_id = ? AND game_id = ?")
+      .run(collectionId, gameId);
   }
 
   getGame(id: string): LibraryGame | undefined {
@@ -351,6 +410,7 @@ export class NexusDatabase {
   }
 
   removeGame(id: string): void {
+    this.db.prepare("DELETE FROM collection_games WHERE game_id = ?").run(id);
     this.db.prepare("DELETE FROM games WHERE id = ?").run(id);
   }
 

@@ -20,6 +20,13 @@ export interface LibraryGame {
   createdAt: string;
 }
 
+export interface GameCollection {
+  id: string;
+  name: string;
+  gameIds: string[];
+  createdAt: string;
+}
+
 export interface DownloadItem {
   id: string;
   title: string;
@@ -128,6 +135,12 @@ export interface TorrentStatus {
 export interface DesktopBridge {
   getAppVersion(): Promise<string>;
   getLibrary(): Promise<LibraryGame[]>;
+  getCollections(): Promise<GameCollection[]>;
+  createCollection(name: string): Promise<GameCollection>;
+  renameCollection(id: string, name: string): Promise<GameCollection>;
+  deleteCollection(id: string): Promise<void>;
+  addGameToCollection(collectionId: string, gameId: string): Promise<void>;
+  removeGameFromCollection(collectionId: string, gameId: string): Promise<void>;
   chooseAndAddGame(): Promise<LibraryGame | null>;
   chooseAndAddGameFromFolder(): Promise<LibraryGame | null>;
   chooseExecutableForGame(id: string): Promise<LibraryGame>;
