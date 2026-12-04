@@ -99,6 +99,12 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke("settings:storage") as Promise<
       Awaited<ReturnType<DesktopBridge["getStorageInfo"]>>
     >,
+  getStorageOverview: () =>
+    ipcRenderer.invoke("settings:storage-overview") as Promise<
+      Awaited<ReturnType<DesktopBridge["getStorageOverview"]>>
+    >,
+  openGameInstallFolder: (id) =>
+    ipcRenderer.invoke("library:open-install-folder", id) as Promise<void>,
   chooseDirectory: (kind) =>
     ipcRenderer.invoke("settings:choose-directory", kind) as Promise<string | null>,
   chooseGameDownloadDirectory: (gameTitle) =>

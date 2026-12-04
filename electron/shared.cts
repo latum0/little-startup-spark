@@ -70,6 +70,21 @@ export interface StorageInfo {
   freeBytes: number | null;
 }
 
+export interface StorageGameUsage {
+  id: string;
+  title: string;
+  installPath: string;
+  sizeBytes: number | null;
+  error: string | null;
+}
+
+export interface StorageOverview extends StorageInfo {
+  installDirectory: string;
+  installedGameBytes: number;
+  games: StorageGameUsage[];
+  scannedAt: string;
+}
+
 export interface MetadataRecord {
   id: number;
   title: string;
@@ -164,6 +179,8 @@ export interface DesktopBridge {
   backupGameSaves(id: string): Promise<string>;
   getSettings(): Promise<AppSettings>;
   getStorageInfo(): Promise<StorageInfo>;
+  getStorageOverview(): Promise<StorageOverview>;
+  openGameInstallFolder(id: string): Promise<void>;
   chooseDirectory(kind: "download" | "install"): Promise<string | null>;
   chooseGameDownloadDirectory(gameTitle: string): Promise<string | null>;
   saveSettings(settings: AppSettings): Promise<AppSettings>;

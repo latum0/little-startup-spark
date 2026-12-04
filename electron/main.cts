@@ -1,7 +1,18 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from "electron";
 import type { IpcMainInvokeEvent, OpenDialogOptions, SaveDialogOptions } from "electron";
 import { existsSync } from "node:fs";
-import { copyFile, cp, mkdir, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  cp,
+  lstat,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  stat,
+  statfs,
+  writeFile,
+} from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import {
   basename,
@@ -35,6 +46,8 @@ import type {
   LibraryGame,
   MetadataRecord,
   TorrentStatus,
+  StorageGameUsage,
+  StorageOverview,
 } from "./shared.cjs";
 
 const appScheme = "nexus";
@@ -103,6 +116,22 @@ async function launchWithWindowsShell(id: string, executablePath: string): Promi
   if (error) throw new Error(error);
   database.markPlayed(id);
   void trackWindowsShellLaunchedGame(id, imageName, runningBeforeLaunch);
+}
+
+async function measureDirectoryBytes(root: string): Promise<number> {
+  const pending = [root];
+  let totalBytes = 0;
+  while (pending.length) {
+    const current = pending.pop()!;
+    const entries = await readdir(current, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const entryPath = join(current, entry.name);
+      if (entry.isDirectory()) pending.push(entryPath);
+      else if (entry.isFile()) totalBytes += (await lstat(entryPath)).size;
+    }
+  }
+  return totalBytes;
 }
 
 protocol.registerSchemesAsPrivileged([
@@ -709,6 +738,15 @@ function registerIpcHandlers(): void {
     if (info?.isDirectory()) await rm(folder, { recursive: true, force: true });
     database.removeGame(id);
   });
+  registerHandler("library:open-install-folder", gameIdInput, async (id) => {
+    const game = database.getGame(id);
+    if (!game?.installPath) throw new Error("This game has no installation folder saved.");
+    if (!(await stat(game.installPath).catch(() => null))?.isDirectory()) {
+      throw new Error("The installation folder can’t be found.");
+    }
+    const error = await shell.openPath(game.installPath);
+    if (error) throw new Error(error);
+  });
   registerHandler("library:update", gameUpdateInput, ({ id, details }) =>
     database.updateGame(id, details),
   );
@@ -1030,6 +1068,60 @@ function registerIpcHandlers(): void {
     return info
       ? { totalBytes: info.blocks * info.bsize, freeBytes: info.bavail * info.bsize }
       : { totalBytes: null, freeBytes: null };
+  });
+  registerHandler("settings:storage-overview", noInput, async (): Promise<StorageOverview> => {
+    const settings = database.getSettings(defaultSettings());
+    const drive = await statfs(settings.installDirectory).catch(() => null);
+    const games: StorageGameUsage[] = [];
+    const measuredPaths = new Map<string, Promise<number>>();
+    const installedGames = database
+      .getGames()
+      .filter((game): game is LibraryGame & { installPath: string } =>
+        Boolean(game.executablePath && game.installPath),
+      );
+
+    for (const game of installedGames) {
+      const installPath = resolve(game.installPath);
+      const key = process.platform === "win32" ? installPath.toLowerCase() : installPath;
+      let measurement = measuredPaths.get(key);
+      if (!measurement) {
+        measurement = measureDirectoryBytes(installPath);
+        measuredPaths.set(key, measurement);
+      }
+      try {
+        games.push({
+          id: game.id,
+          title: game.title,
+          installPath,
+          sizeBytes: await measurement,
+          error: null,
+        });
+      } catch {
+        games.push({
+          id: game.id,
+          title: game.title,
+          installPath,
+          sizeBytes: null,
+          error: "Folder is missing or could not be read.",
+        });
+      }
+    }
+
+    const uniqueSizes = new Map<string, number>();
+    for (const game of games) {
+      if (game.sizeBytes === null) continue;
+      const key = process.platform === "win32" ? game.installPath.toLowerCase() : game.installPath;
+      uniqueSizes.set(key, game.sizeBytes);
+    }
+
+    return {
+      installDirectory: settings.installDirectory,
+      totalBytes: drive ? drive.blocks * drive.bsize : null,
+      freeBytes: drive ? drive.bavail * drive.bsize : null,
+      games,
+      scannedAt: new Date().toISOString(),
+      installedGameBytes: [...uniqueSizes.values()].reduce((sum, bytes) => sum + bytes, 0),
+    };
   });
   registerHandler("settings:choose-directory", directoryKindInput, async (kind, event) => {
     const parent = getMainWindow(event);
