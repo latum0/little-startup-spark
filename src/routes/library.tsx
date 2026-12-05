@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RatingBadge } from "@/components/games/RatingBadge";
 import { getGame, installedGames } from "@/data/mockGames";
 import { cn } from "@/lib/utils";
 import type { GameCollection, GameMetadataInput, LibraryGame } from "../../electron/shared.cjs";
@@ -989,6 +990,7 @@ function DesktopLibraryPage() {
                   "aspect-[3/4] w-full rounded-2xl border border-border object-cover transition-transform duration-300 group-hover:scale-[1.02]",
                 )}
               </button>
+              <RatingBadge rating={game.personalRating} className="absolute top-3 left-3 z-10" />
               <div className="absolute top-3 right-3">{menu(game)}</div>
               <button
                 type="button"
@@ -1053,6 +1055,7 @@ function DesktopLibraryPage() {
                 <p className="text-xs text-muted-foreground">
                   {game.installPath ?? "Executable not selected"}
                 </p>
+                <RatingBadge rating={game.personalRating} className="mt-1.5" />
               </div>
               <span className="w-32 text-sm text-muted-foreground">
                 {game.isFinished ? "Finished" : game.executablePath ? "Installed" : "Not installed"}

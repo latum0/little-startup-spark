@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { GameRow } from "@/components/carousels/GameRow";
+import { RatingBadge } from "@/components/games/RatingBadge";
 import { featuredGameId, games, getGame, installedGames, recentlyAddedIds } from "@/data/mockGames";
 import type { LibraryGame } from "../../electron/shared.cjs";
 import { toast } from "sonner";
@@ -931,7 +932,7 @@ function DesktopGameRow({
             className={`group w-[min(74vw,330px)] shrink-0 snap-start text-left outline-none transition-transform duration-300 ${focusedId === game.id ? "scale-[1.02]" : "opacity-80 hover:opacity-100"}`}
           >
             <div
-              className={`overflow-hidden rounded-2xl border bg-card shadow-xl transition-all duration-300 ${focusedId === game.id ? "border-primary ring-2 ring-primary/50" : "border-border group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-primary"}`}
+              className={`relative overflow-hidden rounded-2xl border bg-card shadow-xl transition-all duration-300 ${focusedId === game.id ? "border-primary ring-2 ring-primary/50" : "border-border group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-primary"}`}
             >
               {game.cover ? (
                 <img
@@ -945,6 +946,7 @@ function DesktopGameRow({
                   <Gamepad2 className="size-10 text-primary/80" />
                 </div>
               )}
+              <RatingBadge rating={game.personalRating} className="absolute top-3 left-3 z-10" />
             </div>
             <p className="mt-3 font-display text-sm font-semibold">{game.title}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">

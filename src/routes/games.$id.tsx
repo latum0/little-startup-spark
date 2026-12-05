@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { RatingBadge } from "@/components/games/RatingBadge";
 import { getGame } from "@/data/mockGames";
 import type { GameStatus } from "@/types/game";
 import type { LibraryGame } from "../../electron/shared.cjs";
@@ -467,17 +468,23 @@ function DesktopGameHub({ id }: { id: string }) {
               <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
                 {related.map((item) => (
                   <Link key={item.id} to="/games/$id" params={{ id: item.id }} className="group">
-                    {item.cover ? (
-                      <img
-                        src={item.cover}
-                        alt=""
-                        className="aspect-[3/4] w-full rounded-xl border border-border object-cover transition group-hover:scale-[1.02]"
+                    <div className="relative">
+                      {item.cover ? (
+                        <img
+                          src={item.cover}
+                          alt=""
+                          className="aspect-[3/4] w-full rounded-xl border border-border object-cover transition group-hover:scale-[1.02]"
+                        />
+                      ) : (
+                        <div className="grid aspect-[3/4] place-items-center rounded-xl border border-border bg-card text-center text-sm">
+                          {item.title}
+                        </div>
+                      )}
+                      <RatingBadge
+                        rating={item.personalRating}
+                        className="absolute top-2 left-2 z-10"
                       />
-                    ) : (
-                      <div className="grid aspect-[3/4] place-items-center rounded-xl border border-border bg-card text-center text-sm">
-                        {item.title}
-                      </div>
-                    )}
+                    </div>
                     <p className="mt-2 truncate text-sm font-semibold group-hover:text-primary">
                       {item.title}
                     </p>
