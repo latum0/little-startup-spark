@@ -167,6 +167,11 @@ const collectionMembershipInput = z.object({
   collectionId: z.string().uuid(),
   gameId: z.string().uuid(),
 });
+const gameJournalInput = z.object({
+  id: z.string().uuid(),
+  notes: z.string().max(5000),
+  rating: z.number().int().min(1).max(5).nullable(),
+});
 const directoryKindInput = z.enum(["download", "install"]);
 const settingsInput = z.object({
   downloadDirectory: z.string().min(1).max(2048),
@@ -749,6 +754,9 @@ function registerIpcHandlers(): void {
   });
   registerHandler("library:update", gameUpdateInput, ({ id, details }) =>
     database.updateGame(id, details),
+  );
+  registerHandler("library:save-journal", gameJournalInput, ({ id, notes, rating }) =>
+    database.saveGameJournal(id, notes, rating),
   );
   registerHandler("library:set-favorite", gameFavoriteInput, ({ id, isFavorite }) =>
     database.setFavorite(id, isFavorite),

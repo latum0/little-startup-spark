@@ -15,6 +15,8 @@ export interface LibraryGame {
   executablePath: string | null;
   installPath: string | null;
   savePath?: string | null;
+  personalNotes?: string;
+  personalRating?: number | null;
   lastPlayedAt: string | null;
   playtimeSeconds?: number;
   createdAt: string;
@@ -171,6 +173,7 @@ export interface DesktopBridge {
   addMetadataGame(id: number): Promise<LibraryGame>;
   addExternalMetadata(input: ExternalMetadataInput): Promise<LibraryGame>;
   updateGame(id: string, details: GameMetadataInput): Promise<LibraryGame>;
+  saveGameJournal(id: string, notes: string, rating: number | null): Promise<LibraryGame>;
   removeGame(id: string): Promise<void>;
   uninstallGame(id: string): Promise<void>;
   launchGame(id: string): Promise<void>;

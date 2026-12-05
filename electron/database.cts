@@ -129,6 +129,8 @@ export class NexusDatabase {
         executable_path TEXT,
         install_path TEXT,
         save_path TEXT,
+        personal_notes TEXT NOT NULL DEFAULT '',
+        personal_rating INTEGER,
         last_played_at TEXT,
         playtime_seconds INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
@@ -192,6 +194,12 @@ export class NexusDatabase {
     if (!gameColumns.some((column) => column.name === "save_path")) {
       this.db.exec("ALTER TABLE games ADD COLUMN save_path TEXT");
     }
+    if (!gameColumns.some((column) => column.name === "personal_notes")) {
+      this.db.exec("ALTER TABLE games ADD COLUMN personal_notes TEXT NOT NULL DEFAULT ''");
+    }
+    if (!gameColumns.some((column) => column.name === "personal_rating")) {
+      this.db.exec("ALTER TABLE games ADD COLUMN personal_rating INTEGER");
+    }
     this.db.prepare("UPDATE downloads SET state = 'cancelled' WHERE state = 'downloading'").run();
   }
 
@@ -205,6 +213,7 @@ export class NexusDatabase {
       is_up_next AS isUpNext,
       fitgirl_slug AS fitGirlSlug,
       executable_path AS executablePath, install_path AS installPath, save_path AS savePath,
+      personal_notes AS personalNotes, personal_rating AS personalRating,
       last_played_at AS lastPlayedAt, playtime_seconds AS playtimeSeconds,
       created_at AS createdAt FROM games ORDER BY title COLLATE NOCASE`,
       )
@@ -279,6 +288,7 @@ export class NexusDatabase {
       is_up_next AS isUpNext,
       fitgirl_slug AS fitGirlSlug,
       executable_path AS executablePath, install_path AS installPath, save_path AS savePath,
+      personal_notes AS personalNotes, personal_rating AS personalRating,
       last_played_at AS lastPlayedAt, playtime_seconds AS playtimeSeconds,
       created_at AS createdAt FROM games WHERE id = ?`,
       )
@@ -404,6 +414,15 @@ export class NexusDatabase {
         details.publisher,
         id,
       );
+    const game = this.getGame(id);
+    if (!game) throw new Error("Game not found");
+    return game;
+  }
+
+  saveGameJournal(id: string, notes: string, rating: number | null): LibraryGame {
+    this.db
+      .prepare("UPDATE games SET personal_notes = ?, personal_rating = ? WHERE id = ?")
+      .run(notes, rating, id);
     const game = this.getGame(id);
     if (!game) throw new Error("Game not found");
     return game;

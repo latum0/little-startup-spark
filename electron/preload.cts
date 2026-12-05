@@ -82,6 +82,10 @@ const bridge: DesktopBridge = {
     ipcRenderer.invoke("library:update", { id, details }) as Promise<
       Awaited<ReturnType<DesktopBridge["updateGame"]>>
     >,
+  saveGameJournal: (id, notes, rating) =>
+    ipcRenderer.invoke("library:save-journal", { id, notes, rating }) as Promise<
+      Awaited<ReturnType<DesktopBridge["saveGameJournal"]>>
+    >,
   removeGame: (id) => ipcRenderer.invoke("library:remove", id) as Promise<void>,
   uninstallGame: (id) => ipcRenderer.invoke("library:uninstall", id) as Promise<void>,
   launchGame: (id) => ipcRenderer.invoke("library:launch", id) as Promise<void>,
