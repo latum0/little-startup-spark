@@ -11,12 +11,15 @@ import {
   Heart,
   Image,
   Play,
+  Save,
   Settings2,
+  Star,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { getGame } from "@/data/mockGames";
 import type { GameStatus } from "@/types/game";
 import type { LibraryGame } from "../../electron/shared.cjs";
@@ -169,13 +172,20 @@ function DesktopGameHub({ id }: { id: string }) {
   const [library, setLibrary] = useState<LibraryGame[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [ratingDraft, setRatingDraft] = useState<number | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setGame(null);
     void window
       .nexus!.getLibrary()
       .then((items) => {
         setLibrary(items);
-        setGame(items.find((item) => item.id === id) ?? null);
+        const selected = items.find((item) => item.id === id) ?? null;
+        setGame(selected);
+        setNotesDraft(selected?.personalNotes ?? "");
+        setRatingDraft(selected?.personalRating ?? null);
       })
       .catch(() => toast.error("Could not load this game hub"))
       .finally(() => setLoading(false));
@@ -374,6 +384,80 @@ function DesktopGameHub({ id }: { id: string }) {
                     : "Choose the game executable to get started"}
                 </p>
               </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-semibold">Your notes & rating</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Keep personal notes and rate this game from 1 to 5 stars.
+                </p>
+              </div>
+              <div
+                className="flex items-center gap-1"
+                role="radiogroup"
+                aria-label="Your game rating"
+              >
+                {[1, 2, 3, 4, 5].map((rating) => (
+                  <button
+                    key={rating}
+                    type="button"
+                    role="radio"
+                    aria-checked={ratingDraft === rating}
+                    aria-label={`${rating} ${rating === 1 ? "star" : "stars"}`}
+                    title={`${rating} ${rating === 1 ? "star" : "stars"}`}
+                    disabled={busy}
+                    onClick={() => setRatingDraft(rating)}
+                    className="rounded-md p-1 transition hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                  >
+                    <Star
+                      className={`size-6 ${ratingDraft !== null && rating <= ratingDraft ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`}
+                    />
+                  </button>
+                ))}
+                {ratingDraft !== null && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="ml-1 rounded-full text-xs"
+                    onClick={() => setRatingDraft(null)}
+                    disabled={busy}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+            </div>
+            <Textarea
+              className="mt-4 min-h-32 resize-y"
+              value={notesDraft}
+              onChange={(event) => setNotesDraft(event.target.value)}
+              maxLength={5000}
+              placeholder="Write a note about this game…"
+              aria-label="Personal game notes"
+              disabled={busy}
+            />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">{notesDraft.length}/5000</span>
+              <Button
+                className="rounded-full"
+                onClick={() =>
+                  void updateGame(
+                    (current) => window.nexus!.saveGameJournal(current.id, notesDraft, ratingDraft),
+                    "Notes and rating saved",
+                  )
+                }
+                disabled={
+                  busy ||
+                  (notesDraft === (game.personalNotes ?? "") &&
+                    ratingDraft === (game.personalRating ?? null))
+                }
+              >
+                <Save className="mr-1 size-4" /> Save
+              </Button>
             </div>
           </section>
 
