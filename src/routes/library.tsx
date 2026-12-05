@@ -32,6 +32,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getGame, installedGames } from "@/data/mockGames";
@@ -341,6 +348,9 @@ function DesktopLibraryPage() {
   const [collectionGame, setCollectionGame] = useState<LibraryGame | null>(null);
   const [newCollectionName, setNewCollectionName] = useState("");
   const [collectionNameDrafts, setCollectionNameDrafts] = useState<Record<string, string>>({});
+  const [ratingFilter, setRatingFilter] = useState<
+    "any" | "rated" | "unrated" | "5" | "4" | "3" | "2" | "1"
+  >("any");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
@@ -640,15 +650,14 @@ function DesktopLibraryPage() {
   };
 
   const filtered = games.filter((game) => {
-    if (collectionViewId) {
-      const collection = collections.find((item) => item.id === collectionViewId);
-      return (
-        Boolean(collection?.gameIds.includes(game.id)) &&
-        game.title.toLowerCase().includes(query.trim().toLowerCase())
-      );
-    }
-    const matchesFilter =
-      libraryFilter === "installed"
+    const selectedCollection = collectionViewId
+      ? collections.find((item) => item.id === collectionViewId)
+      : null;
+    const matchesCollection =
+      !collectionViewId || Boolean(selectedCollection?.gameIds.includes(game.id));
+    const matchesFilter = collectionViewId
+      ? true
+      : libraryFilter === "installed"
         ? Boolean(game.executablePath)
         : libraryFilter === "favorites"
           ? Boolean(game.isFavorite)
@@ -657,7 +666,21 @@ function DesktopLibraryPage() {
             : libraryFilter === "up-next"
               ? Boolean(game.isUpNext)
               : true;
-    return matchesFilter && game.title.toLowerCase().includes(query.trim().toLowerCase());
+    const rating = game.personalRating ?? null;
+    const matchesRating =
+      ratingFilter === "any"
+        ? true
+        : ratingFilter === "rated"
+          ? rating !== null
+          : ratingFilter === "unrated"
+            ? rating === null
+            : rating !== null && rating >= Number(ratingFilter);
+    return (
+      matchesCollection &&
+      matchesFilter &&
+      matchesRating &&
+      game.title.toLowerCase().includes(query.trim().toLowerCase())
+    );
   });
   const menu = (game: LibraryGame) => (
     <DropdownMenu>
@@ -904,23 +927,52 @@ function DesktopLibraryPage() {
           <FolderPlus className="mr-1 size-4" /> Manage
         </Button>
       </div>
+      <div className="mt-4 flex items-center justify-end gap-3">
+        <Label htmlFor="rating-filter" className="text-sm text-muted-foreground">
+          Filter by rating
+        </Label>
+        <Select
+          value={ratingFilter}
+          onValueChange={(value) => setRatingFilter(value as typeof ratingFilter)}
+        >
+          <SelectTrigger
+            id="rating-filter"
+            className="w-48 rounded-full bg-secondary"
+            aria-label="Filter games by rating"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="any">Any rating</SelectItem>
+            <SelectItem value="5">5 stars</SelectItem>
+            <SelectItem value="4">4 stars & up</SelectItem>
+            <SelectItem value="3">3 stars & up</SelectItem>
+            <SelectItem value="2">2 stars & up</SelectItem>
+            <SelectItem value="1">1 star & up</SelectItem>
+            <SelectItem value="rated">Rated</SelectItem>
+            <SelectItem value="unrated">Unrated</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
       {loading ? (
         <p className="mt-12 text-center text-muted-foreground">Loading library…</p>
       ) : filtered.length === 0 ? (
         <p className="mt-16 text-center text-muted-foreground">
-          {collectionViewId
-            ? "This collection is empty. Open a game's options menu and choose Add to collection."
-            : libraryFilter === "favorites"
-              ? "No favorites yet. Add games from FitGirl in Explore."
-              : libraryFilter === "finished"
-                ? "No finished games yet. Mark games as finished from their options menu."
-                : libraryFilter === "up-next"
-                  ? "Your Up Next list is empty. Add games from their options menu."
-                  : libraryFilter === "installed" && games.length > 0
-                    ? "No installed games match your search."
-                    : games.length
-                      ? "No games match your search."
-                      : "Your library is empty. Add an installed game or choose a game from Explore."}
+          {ratingFilter !== "any"
+            ? "No games match the selected rating filter."
+            : collectionViewId
+              ? "This collection is empty. Open a game's options menu and choose Add to collection."
+              : libraryFilter === "favorites"
+                ? "No favorites yet. Add games from FitGirl in Explore."
+                : libraryFilter === "finished"
+                  ? "No finished games yet. Mark games as finished from their options menu."
+                  : libraryFilter === "up-next"
+                    ? "Your Up Next list is empty. Add games from their options menu."
+                    : libraryFilter === "installed" && games.length > 0
+                      ? "No installed games match your search."
+                      : games.length
+                        ? "No games match your search."
+                        : "Your library is empty. Add an installed game or choose a game from Explore."}
         </p>
       ) : view === "grid" ? (
         <div className="mt-8 grid grid-cols-5 gap-6">
