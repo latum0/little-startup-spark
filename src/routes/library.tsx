@@ -46,6 +46,80 @@ import { getGame, installedGames } from "@/data/mockGames";
 import { cn } from "@/lib/utils";
 import type { GameCollection, GameMetadataInput, LibraryGame } from "../../electron/shared.cjs";
 
+type LibrarySort =
+  | "recently-added"
+  | "recently-played"
+  | "title-asc"
+  | "title-desc"
+  | "rating-desc"
+  | "rating-asc"
+  | "playtime-desc"
+  | "playtime-asc"
+  | "release-newest"
+  | "release-oldest";
+
+function sortLibraryGames(games: LibraryGame[], sort: LibrarySort) {
+  return [...games].sort((a, b) => {
+    const compareKnownFirst = (left: number | null, right: number | null, direction: number) => {
+      if (left === null && right === null) return 0;
+      if (left === null) return 1;
+      if (right === null) return -1;
+      return (left - right) * direction;
+    };
+    const titleOrder = a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
+    let result = 0;
+
+    switch (sort) {
+      case "recently-added":
+        result = compareKnownFirst(
+          Date.parse(a.createdAt) || null,
+          Date.parse(b.createdAt) || null,
+          -1,
+        );
+        break;
+      case "recently-played":
+        result = compareKnownFirst(
+          a.lastPlayedAt ? Date.parse(a.lastPlayedAt) || null : null,
+          b.lastPlayedAt ? Date.parse(b.lastPlayedAt) || null : null,
+          -1,
+        );
+        break;
+      case "title-asc":
+        return titleOrder;
+      case "title-desc":
+        return -titleOrder;
+      case "rating-desc":
+        result = compareKnownFirst(a.personalRating ?? null, b.personalRating ?? null, -1);
+        break;
+      case "rating-asc":
+        result = compareKnownFirst(a.personalRating ?? null, b.personalRating ?? null, 1);
+        break;
+      case "playtime-desc":
+        result = (b.playtimeSeconds ?? 0) - (a.playtimeSeconds ?? 0);
+        break;
+      case "playtime-asc":
+        result = (a.playtimeSeconds ?? 0) - (b.playtimeSeconds ?? 0);
+        break;
+      case "release-newest":
+        result = compareKnownFirst(
+          a.releaseDate ? Date.parse(a.releaseDate) || null : null,
+          b.releaseDate ? Date.parse(b.releaseDate) || null : null,
+          -1,
+        );
+        break;
+      case "release-oldest":
+        result = compareKnownFirst(
+          a.releaseDate ? Date.parse(a.releaseDate) || null : null,
+          b.releaseDate ? Date.parse(b.releaseDate) || null : null,
+          1,
+        );
+        break;
+    }
+
+    return result || titleOrder;
+  });
+}
+
 export const Route = createFileRoute("/library")({
   head: () => ({
     meta: [
@@ -352,6 +426,7 @@ function DesktopLibraryPage() {
   const [ratingFilter, setRatingFilter] = useState<
     "any" | "rated" | "unrated" | "5" | "4" | "3" | "2" | "1"
   >("any");
+  const [sortBy, setSortBy] = useState<LibrarySort>("recently-added");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
@@ -683,6 +758,7 @@ function DesktopLibraryPage() {
       game.title.toLowerCase().includes(query.trim().toLowerCase())
     );
   });
+  const sortedGames = sortLibraryGames(filtered, sortBy);
   const menu = (game: LibraryGame) => (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -929,6 +1005,30 @@ function DesktopLibraryPage() {
         </Button>
       </div>
       <div className="mt-4 flex items-center justify-end gap-3">
+        <Label htmlFor="library-sort" className="text-sm text-muted-foreground">
+          Sort by
+        </Label>
+        <Select value={sortBy} onValueChange={(value) => setSortBy(value as LibrarySort)}>
+          <SelectTrigger
+            id="library-sort"
+            className="w-48 rounded-full bg-secondary"
+            aria-label="Sort games"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="recently-added">Recently added</SelectItem>
+            <SelectItem value="recently-played">Recently played</SelectItem>
+            <SelectItem value="title-asc">Title (A–Z)</SelectItem>
+            <SelectItem value="title-desc">Title (Z–A)</SelectItem>
+            <SelectItem value="rating-desc">Rating (highest first)</SelectItem>
+            <SelectItem value="rating-asc">Rating (lowest first)</SelectItem>
+            <SelectItem value="playtime-desc">Playtime (most first)</SelectItem>
+            <SelectItem value="playtime-asc">Playtime (least first)</SelectItem>
+            <SelectItem value="release-newest">Release date (newest)</SelectItem>
+            <SelectItem value="release-oldest">Release date (oldest)</SelectItem>
+          </SelectContent>
+        </Select>
         <Label htmlFor="rating-filter" className="text-sm text-muted-foreground">
           Filter by rating
         </Label>
@@ -977,7 +1077,7 @@ function DesktopLibraryPage() {
         </p>
       ) : view === "grid" ? (
         <div className="mt-8 grid grid-cols-5 gap-6">
-          {filtered.map((game) => (
+          {sortedGames.map((game) => (
             <div key={game.id} className="group relative">
               <button
                 type="button"
@@ -1035,7 +1135,7 @@ function DesktopLibraryPage() {
         </div>
       ) : (
         <div className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card">
-          {filtered.map((game) => (
+          {sortedGames.map((game) => (
             <div key={game.id} className="flex items-center gap-5 p-4">
               <button
                 type="button"
