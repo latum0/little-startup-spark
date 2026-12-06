@@ -58,6 +58,23 @@ type LibrarySort =
   | "release-newest"
   | "release-oldest";
 
+const LIBRARY_SORT_OPTIONS: LibrarySort[] = [
+  "recently-added",
+  "recently-played",
+  "title-asc",
+  "title-desc",
+  "rating-desc",
+  "rating-asc",
+  "playtime-desc",
+  "playtime-asc",
+  "release-newest",
+  "release-oldest",
+];
+
+function isLibrarySort(value: string | null): value is LibrarySort {
+  return value !== null && LIBRARY_SORT_OPTIONS.includes(value as LibrarySort);
+}
+
 function sortLibraryGames(games: LibraryGame[], sort: LibrarySort) {
   return [...games].sort((a, b) => {
     const compareKnownFirst = (left: number | null, right: number | null, direction: number) => {
@@ -426,7 +443,14 @@ function DesktopLibraryPage() {
   const [ratingFilter, setRatingFilter] = useState<
     "any" | "rated" | "unrated" | "5" | "4" | "3" | "2" | "1"
   >("any");
-  const [sortBy, setSortBy] = useState<LibrarySort>("recently-added");
+  const [sortBy, setSortBy] = useState<LibrarySort>(() => {
+    try {
+      const savedSort = window.localStorage.getItem("nexus-library-sort");
+      return isLibrarySort(savedSort) ? savedSort : "recently-added";
+    } catch {
+      return "recently-added";
+    }
+  });
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
@@ -454,6 +478,14 @@ function DesktopLibraryPage() {
       // Keep the filter usable when browser storage is unavailable.
     }
   }, [libraryFilter]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("nexus-library-sort", sortBy);
+    } catch {
+      // Keep sorting usable when browser storage is unavailable.
+    }
+  }, [sortBy]);
 
   const refresh = async () => {
     try {
