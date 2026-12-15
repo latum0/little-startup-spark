@@ -740,11 +740,11 @@ function DesktopHomePage() {
           key={featured.id}
           src={featuredBackground}
           alt=""
-          className="fixed inset-0 z-0 h-screen w-screen scale-105 object-cover opacity-60 blur-[1px] animate-in fade-in duration-700"
+          className="fixed inset-0 z-0 h-screen w-screen object-cover opacity-100 animate-in fade-in duration-700"
           onError={() => setFailedBackgroundId(featured.id)}
         />
       )}
-      <div className="fixed inset-0 z-0 bg-gradient-to-b from-black/10 via-black/30 to-black/90" />
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1] h-[42vh] bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
       <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-8 pt-6 pb-10 md:px-12">
         {displayedLibrary.length ? (
           <DesktopGameRow
