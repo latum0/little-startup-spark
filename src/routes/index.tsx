@@ -18,9 +18,8 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { GameRow } from "@/components/carousels/GameRow";
 import { RatingBadge } from "@/components/games/RatingBadge";
-import { featuredGameId, games, getGame, installedGames, recentlyAddedIds } from "@/data/mockGames";
+import { featuredGameId, games, getGame, installedGames } from "@/data/mockGames";
 import type { LibraryGame } from "../../electron/shared.cjs";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
@@ -131,49 +130,120 @@ function Home() {
 }
 
 function MockHomePage() {
-  const f = getGame(featuredGameId)!;
-  const continuePlaying = installedGames.map((i) => getGame(i.gameId)!);
-  const lastPlayed = Object.fromEntries(
-    installedGames.map((i) => [i.gameId, `Played ${i.lastPlayed}`]),
-  );
-  const popular = [...games].sort((a, b) => b.popularity - a.popularity);
-  const recent = recentlyAddedIds.map((id) => getGame(id)!);
+  const [selectedId, setSelectedId] = useState(featuredGameId);
+  const [showFavorites, setShowFavorites] = useState(false);
+  const selected = getGame(selectedId) ?? getGame(featuredGameId)!;
+  const shelf = showFavorites
+    ? games.filter((game) => ["starfall", "ashen", "drift"].includes(game.id))
+    : installedGames.map((item) => getGame(item.gameId)!).filter(Boolean);
   return (
-    <div className="pb-16">
-      <section className="relative h-[620px]">
-        <img
-          src={f.cover}
-          alt={f.title}
-          width={1600}
-          height={912}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 scrim-left" />
-        <div className="absolute inset-0 scrim-bottom" />
-        <div className="relative flex h-full max-w-xl flex-col justify-end px-12 pb-16 animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <p className="text-xs font-semibold tracking-[0.3em] text-primary uppercase">Featured</p>
-          <h1 className="mt-3 font-display text-6xl font-bold leading-none">{f.title}</h1>
-          <p className="mt-4 text-sm text-muted-foreground">
-            {f.genre} · {f.releaseYear}
+    <div className="relative flex h-full min-h-[680px] flex-col overflow-hidden">
+      <img
+        key={selected.id}
+        src={selected.cover}
+        alt=""
+        className="fixed inset-0 h-screen w-screen scale-105 object-cover opacity-55 blur-[2px]"
+      />
+      <div className="fixed inset-0 bg-gradient-to-b from-slate-950/25 via-slate-950/45 to-slate-950/95" />
+      <header className="relative z-10 flex h-[76px] shrink-0 items-center gap-12 border-b border-white/10 bg-slate-950/15 px-8 backdrop-blur-xl md:px-12">
+        <Link to="/" className="font-display text-sm font-bold tracking-[0.32em]">
+          NEXUS
+        </Link>
+        <nav className="flex h-full items-center gap-8 text-sm" aria-label="Main navigation">
+          <span className="flex h-full items-center border-b-2 border-white font-semibold">
+            Games
+          </span>
+          <Link to="/explore" className="text-white/65 transition hover:text-white">
+            Explore
+          </Link>
+          <Link to="/library" className="text-white/65 transition hover:text-white">
+            Library
+          </Link>
+        </nav>
+      </header>
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-8 pt-9 pb-14 md:px-12">
+        <section aria-label="Game library">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold tracking-[0.24em] text-white/55 uppercase">
+                Your collection
+              </p>
+              <h2 className="mt-1 font-display text-xl font-semibold">Choose a game</h2>
+            </div>
+            <div className="flex rounded-full border border-white/15 bg-white/10 p-1 backdrop-blur-xl">
+              <button
+                onClick={() => setShowFavorites(false)}
+                className={`rounded-full px-4 py-2 text-xs transition ${!showFavorites ? "bg-white text-slate-950" : "text-white/70 hover:text-white"}`}
+              >
+                Installed
+              </button>
+              <button
+                onClick={() => setShowFavorites(true)}
+                className={`rounded-full px-4 py-2 text-xs transition ${showFavorites ? "bg-white text-slate-950" : "text-white/70 hover:text-white"}`}
+              >
+                Favorites
+              </button>
+            </div>
+          </div>
+          <div className="no-scrollbar -mx-3 flex snap-x snap-mandatory items-end gap-4 overflow-x-auto px-3 py-5">
+            {shelf.map((game) => (
+              <button
+                key={game.id}
+                onClick={() => setSelectedId(game.id)}
+                aria-pressed={selectedId === game.id}
+                aria-label={`Select ${game.title}`}
+                className={`group w-[clamp(112px,13vw,174px)] shrink-0 snap-center text-left outline-none transition-all duration-300 ${selectedId === game.id ? "-translate-y-2 scale-[1.06]" : "opacity-70 hover:opacity-100"}`}
+              >
+                <div
+                  className={`overflow-hidden rounded-2xl border bg-black/30 shadow-2xl transition ${selectedId === game.id ? "border-white ring-2 ring-white/70 shadow-black/50" : "border-white/15 group-hover:border-white/50"}`}
+                >
+                  <img src={game.cover} alt="" className="aspect-[3/4] w-full object-cover" />
+                </div>
+                <span
+                  className={`mt-3 block truncate text-sm ${selectedId === game.id ? "font-semibold text-white" : "text-white/65"}`}
+                >
+                  {game.title}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <section
+          className="max-w-3xl animate-in fade-in slide-in-from-bottom-3 duration-500"
+          key={selected.id}
+        >
+          <p className="text-xs font-semibold tracking-[0.28em] text-white/55 uppercase">
+            {selected.category} · {selected.releaseYear}
           </p>
-          <p className="mt-3 text-base text-foreground/85">{f.description}</p>
-          <div className="mt-8 flex gap-3">
-            <Button size="lg" className="rounded-full px-8">
-              <Play className="fill-current" /> Play
+          <h1 className="mt-3 font-display text-4xl font-bold leading-tight drop-shadow-lg md:text-6xl">
+            {selected.title}
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/75 md:text-base">
+            {selected.description}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Button
+              size="lg"
+              className="rounded-full bg-white px-7 text-slate-950 hover:bg-white/85"
+              asChild
+            >
+              <Link to="/games/$id" params={{ id: selected.id }}>
+                <Play className="fill-current" /> Open game
+              </Link>
             </Button>
-            <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
-              <Link to="/games/$id" params={{ id: f.id }}>
-                <Info /> Details
+            <Button
+              size="lg"
+              variant="secondary"
+              className="rounded-full border border-white/20 bg-white/10 px-6 text-white backdrop-blur-xl hover:bg-white/20"
+              asChild
+            >
+              <Link to="/library">
+                <LibraryIcon /> Manage library
               </Link>
             </Button>
           </div>
-        </div>
-      </section>
-      <div className="px-12">
-        <GameRow title="Continue playing" games={continuePlaying} subtitles={lastPlayed} />
-        <GameRow title="Popular" games={popular} />
-        <GameRow title="Recently added" games={recent} />
-      </div>
+        </section>
+      </main>
     </div>
   );
 }
@@ -308,9 +378,7 @@ function DesktopHomePage() {
     featured && lastPlayedGame && featured.id === lastPlayedGame.id,
   );
   const featuredBackground =
-    failedBackgroundId === featured?.id
-      ? featured?.cover
-      : featured?.backgroundImage || featured?.cover;
+    failedBackgroundId === featured?.id ? null : featured?.backgroundImage || null;
   const featuredId = featured?.id;
   const featuredBackgroundImage = featured?.backgroundImage;
 
@@ -462,10 +530,10 @@ function DesktopHomePage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden pb-16">
-      <header className="relative z-30 flex h-[76px] items-center justify-between border-b border-white/10 bg-background/45 px-8 backdrop-blur-xl md:px-12">
+    <div className="relative flex h-full min-h-[680px] flex-col overflow-hidden">
+      <header className="relative z-30 flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 bg-slate-950/15 px-8 backdrop-blur-xl md:px-12">
         <Link to="/" className="flex items-center gap-3" aria-label="NEXUS home">
-          <span className="grid size-10 place-items-center rounded-xl bg-primary font-display text-lg font-black text-primary-foreground shadow-lg shadow-primary/25">
+          <span className="grid size-10 place-items-center rounded-xl border border-white/25 bg-white/90 font-display text-lg font-black text-slate-950 shadow-lg shadow-black/20">
             N
           </span>
           <span className="font-display text-sm font-bold tracking-[0.32em]">NEXUS</span>
@@ -474,52 +542,28 @@ function DesktopHomePage() {
           <Link
             to="/"
             aria-current="page"
-            className="flex h-full items-center border-b-2 border-primary px-5 text-sm font-semibold text-foreground"
+            className="flex h-full items-center border-b-2 border-white px-5 text-sm font-semibold text-white"
           >
             Games
           </Link>
           <Link
             to="/explore"
-            className="flex h-full items-center border-b-2 border-transparent px-5 text-sm text-muted-foreground transition hover:border-white/40 hover:text-foreground"
+            className="flex h-full items-center border-b-2 border-transparent px-5 text-sm text-white/65 transition hover:border-white/40 hover:text-white"
           >
             Explore
           </Link>
           <Link
             to="/library"
-            className="flex h-full items-center border-b-2 border-transparent px-5 text-sm text-muted-foreground transition hover:border-white/40 hover:text-foreground"
+            className="flex h-full items-center border-b-2 border-transparent px-5 text-sm text-white/65 transition hover:border-white/40 hover:text-white"
           >
             Game Library
           </Link>
         </nav>
         <div className="flex items-center gap-2">
-          <div className="mr-2 flex rounded-full bg-secondary/80 p-1">
-            <Button
-              size="sm"
-              variant={homeFilter === "installed" ? "default" : "ghost"}
-              className="rounded-full"
-              aria-pressed={homeFilter === "installed"}
-              onClick={() => setHomeFilter("installed")}
-            >
-              Installed
-            </Button>
-            <Button
-              size="sm"
-              variant={homeFilter === "favorites" ? "default" : "ghost"}
-              className="rounded-full"
-              aria-pressed={homeFilter === "favorites"}
-              onClick={() => setHomeFilter("favorites")}
-            >
-              <Star
-                className="mr-1 size-4"
-                fill={homeFilter === "favorites" ? "currentColor" : "none"}
-              />
-              Favorites
-            </Button>
-          </div>
           <Button
             size="sm"
-            variant="secondary"
-            className="rounded-full"
+            variant="ghost"
+            className="rounded-full border border-white/15 bg-white/10 text-white backdrop-blur-xl hover:bg-white/20 hover:text-white"
             onClick={surpriseMe}
             disabled={loading}
             aria-label="Launch a random installed game"
@@ -529,7 +573,7 @@ function DesktopHomePage() {
           <Button
             variant="ghost"
             size="icon"
-            className={`rounded-full ${ambientOn ? "text-primary" : "text-muted-foreground"}`}
+            className={`rounded-full text-white/75 hover:bg-white/10 hover:text-white ${ambientOn ? "bg-white/15 text-white" : ""}`}
             aria-label={ambientOn ? "Turn ambient music off" : "Turn ambient music on"}
             aria-pressed={ambientOn}
             onClick={() => setAmbientOn((on) => !on)}
@@ -539,7 +583,7 @@ function DesktopHomePage() {
           <Button
             variant="ghost"
             size="icon"
-            className={`rounded-full ${uiSoundsOn ? "text-foreground" : "text-muted-foreground"}`}
+            className={`rounded-full text-white/75 hover:bg-white/10 hover:text-white ${uiSoundsOn ? "" : "opacity-60"}`}
             aria-label={uiSoundsOn ? "Turn interface sounds off" : "Turn interface sounds on"}
             aria-pressed={uiSoundsOn}
             onClick={() => setUiSoundsOn((on) => !on)}
@@ -551,12 +595,12 @@ function DesktopHomePage() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="relative rounded-full text-muted-foreground hover:text-foreground"
+                className="relative rounded-full text-white/75 hover:bg-white/10 hover:text-white"
                 aria-label="Open quick panel"
               >
                 <PanelRightOpen className="size-5" />
                 {activeDownloadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                  <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-white text-[10px] font-bold text-slate-950">
                     {activeDownloadCount > 9 ? "9+" : activeDownloadCount}
                   </span>
                 )}
@@ -683,8 +727,9 @@ function DesktopHomePage() {
             </SheetContent>
           </Sheet>
           <Link
-            to="/library"
-            className="ml-2 grid size-9 place-items-center rounded-full border border-white/15 bg-white/10 text-xs font-semibold"
+            to="/settings"
+            aria-label="Settings"
+            className="ml-1 grid size-9 place-items-center rounded-full border border-white/20 bg-white/10 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
           >
             W
           </Link>
@@ -695,114 +740,12 @@ function DesktopHomePage() {
           key={featured.id}
           src={featuredBackground}
           alt=""
-          className="fixed inset-0 z-0 h-screen w-screen scale-105 object-cover opacity-65 blur-[2px] animate-in fade-in duration-700"
+          className="fixed inset-0 z-0 h-screen w-screen scale-105 object-cover opacity-60 blur-[1px] animate-in fade-in duration-700"
           onError={() => setFailedBackgroundId(featured.id)}
         />
       )}
-      <div className="fixed inset-0 z-0 bg-gradient-to-b from-background/30 via-background/45 to-background/90" />
-      <section className="relative z-10 order-2 flex min-h-[360px] flex-1 items-end px-12 pb-10 pt-8">
-        {featuredBackground && (
-          <img
-            key={`hero-${featured.id}`}
-            src={featuredBackground}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover object-center opacity-55 animate-in fade-in duration-700"
-            onError={() => setFailedBackgroundId(featured.id)}
-          />
-        )}
-        <div className="absolute inset-0 scrim-left" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/25 to-transparent" />
-        <div className="relative z-10 flex w-full items-end gap-8 animate-in fade-in slide-in-from-bottom-3 duration-500">
-          {featured?.cover ? (
-            <img
-              src={featured.cover}
-              alt={`${featured.title} cover`}
-              className="hidden aspect-[2/3] w-40 shrink-0 rounded-xl border border-white/15 object-cover shadow-2xl lg:block"
-              onError={(event) => {
-                event.currentTarget.style.visibility = "hidden";
-              }}
-            />
-          ) : (
-            featured && (
-              <div className="hidden aspect-[2/3] w-40 shrink-0 place-items-center rounded-xl border border-white/15 bg-gradient-to-br from-primary/40 via-secondary to-background text-center shadow-2xl lg:grid">
-                <div className="p-3">
-                  <Gamepad2 className="mx-auto mb-3 size-9 text-primary" />
-                  <span className="line-clamp-4 text-sm font-semibold">{featured.title}</span>
-                  <span className="mt-2 block text-[10px] uppercase tracking-widest text-muted-foreground">
-                    No cover yet
-                  </span>
-                </div>
-              </div>
-            )
-          )}
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-[0.32em] text-primary uppercase">
-              {backgroundLoadingId === featured?.id
-                ? "Finding game artwork…"
-                : isLastPlayedFeatured
-                  ? "Pick up where you left off"
-                  : "Play your way"}
-            </p>
-            <h1 className="mt-4 font-display text-5xl font-bold leading-tight drop-shadow-lg md:text-7xl">
-              {loading ? "Loading your games…" : (featured?.title ?? "Welcome to NEXUS")}
-            </h1>
-            <p className="mt-3 text-sm text-foreground/80">
-              {featured
-                ? [featured.genre, featured.developer].filter(Boolean).join(" · ")
-                : "Your games, ready when you are."}
-            </p>
-            <p className="mt-3 line-clamp-2 max-w-xl text-base text-foreground/85">
-              {featured?.description ||
-                (library.length
-                  ? "Choose an executable in your library to launch this game."
-                  : "Add a game you already own, or explore game information from a provider.")}
-            </p>
-            {isLastPlayedFeatured &&
-              featured &&
-              featured.lastPlayedAt &&
-              Number.isFinite(Date.parse(featured.lastPlayedAt)) && (
-                <p className="mt-3 text-sm text-foreground/70">
-                  Last played{" "}
-                  {formatDistanceToNow(new Date(featured.lastPlayedAt), { addSuffix: true })}
-                  {featured.playtimeSeconds != null && featured.playtimeSeconds > 0 && (
-                    <> · {formatPlaytime(featured.playtimeSeconds)} played</>
-                  )}
-                </p>
-              )}
-            <div className="mt-7 flex gap-3">
-              {featured?.executablePath ? (
-                <Button
-                  size="lg"
-                  className="rounded-full px-8"
-                  onClick={() => void launch(featured)}
-                >
-                  <Play className="fill-current" />
-                  {isLastPlayedFeatured ? "Continue playing" : "Play"}
-                </Button>
-              ) : (
-                <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
-                  <Link to="/library">
-                    <Gamepad2 /> Set up a game
-                  </Link>
-                </Button>
-              )}
-              {featured && (
-                <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
-                  <Link to="/games/$id" params={{ id: featured.id }}>
-                    <Info /> Game hub
-                  </Link>
-                </Button>
-              )}
-              <Button size="lg" variant="secondary" className="rounded-full px-6" asChild>
-                <Link to="/explore">
-                  <Info /> Explore
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <div className="relative z-10 order-1 px-8 pt-2 md:px-12">
+      <div className="fixed inset-0 z-0 bg-gradient-to-b from-slate-950/10 via-slate-950/30 to-slate-950/90" />
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-8 pt-6 pb-10 md:px-12">
         {displayedLibrary.length ? (
           <DesktopGameRow
             title={homeFilter === "installed" ? "Installed games" : "Favorite games"}
@@ -810,17 +753,16 @@ function DesktopHomePage() {
             focusedId={featured?.id ?? null}
             carouselRef={carouselRef}
             onFocusGame={selectGame}
-            onLaunchGame={launch}
-            onOpenDownload={openGameDownload}
-            uiSoundsOn={uiSoundsOn}
             onMove={moveSelection}
+            homeFilter={homeFilter}
+            onChangeFilter={setHomeFilter}
           />
         ) : (
-          <div className="mt-8 rounded-2xl border border-border/70 bg-card/70 p-8 backdrop-blur-md">
-            <h2 className="font-display text-xl font-semibold">
+          <div className="mt-5 rounded-3xl border border-white/15 bg-slate-950/20 p-7 shadow-2xl backdrop-blur-xl md:p-9">
+            <h2 className="font-display text-xl font-semibold text-white">
               {homeFilter === "favorites" ? "No favorite games yet" : "Your library is ready"}
             </h2>
-            <p className="mt-2 text-muted-foreground">
+            <p className="mt-2 text-white/65">
               {homeFilter === "favorites"
                 ? "Mark games as favorites in Explore or My Library to see them here."
                 : "Add an installed game or add game information from the provider catalog."}
@@ -831,16 +773,107 @@ function DesktopHomePage() {
                   Show installed games
                 </Button>
               )}
-              <Button className="rounded-full" asChild>
+              <Button className="rounded-full bg-white text-slate-950 hover:bg-white/85" asChild>
                 <Link to="/library">Open library</Link>
               </Button>
-              <Button variant="secondary" className="rounded-full" asChild>
+              <Button
+                variant="secondary"
+                className="rounded-full border border-white/20 bg-white/10 text-white hover:bg-white/20"
+                asChild
+              >
                 <Link to="/explore">Browse games</Link>
               </Button>
             </div>
           </div>
         )}
-      </div>
+        <section
+          className="mt-8 max-w-3xl animate-in fade-in slide-in-from-bottom-3 duration-500"
+          key={featured?.id ?? "welcome"}
+        >
+          <p className="text-xs font-semibold tracking-[0.28em] text-white/60 uppercase">
+            {backgroundLoadingId === featured?.id
+              ? "Finding game artwork…"
+              : isLastPlayedFeatured
+                ? "Pick up where you left off"
+                : "Now selected"}
+          </p>
+          <div className="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
+            <h1 className="font-display text-4xl font-bold leading-tight text-white drop-shadow-lg md:text-6xl">
+              {loading ? "Loading your games…" : (featured?.title ?? "Welcome to NEXUS")}
+            </h1>
+            {featured && (
+              <RatingBadge
+                rating={featured.personalRating}
+                className="mb-1 border-white/20 bg-white/10 text-white"
+              />
+            )}
+          </div>
+          <p className="mt-2 text-sm text-white/70">
+            {featured
+              ? [featured.genre, featured.developer, featured.releaseDate]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "Your games, ready when you are."}
+          </p>
+          <p className="mt-3 line-clamp-2 max-w-2xl text-sm leading-relaxed text-white/80 md:text-base">
+            {featured?.description ||
+              (library.length
+                ? "Choose an executable in your library to launch this game."
+                : "Add a game you own to start building your collection.")}
+          </p>
+          {isLastPlayedFeatured &&
+            featured?.lastPlayedAt &&
+            Number.isFinite(Date.parse(featured.lastPlayedAt)) && (
+              <p className="mt-3 text-xs text-white/60">
+                Last played{" "}
+                {formatDistanceToNow(new Date(featured.lastPlayedAt), { addSuffix: true })}
+                {featured.playtimeSeconds != null && featured.playtimeSeconds > 0 && (
+                  <> · {formatPlaytime(featured.playtimeSeconds)} played</>
+                )}
+              </p>
+            )}
+          <div className="mt-5 flex flex-wrap gap-3">
+            {featured?.executablePath ? (
+              <Button
+                size="lg"
+                className="rounded-full bg-white px-7 text-slate-950 shadow-xl shadow-black/20 hover:bg-white/85"
+                onClick={() => void launch(featured)}
+              >
+                <Play className="fill-current" />{" "}
+                {isLastPlayedFeatured ? "Continue playing" : "Play game"}
+              </Button>
+            ) : featured ? (
+              <Button
+                size="lg"
+                className="rounded-full bg-white px-7 text-slate-950 shadow-xl shadow-black/20 hover:bg-white/85"
+                onClick={() => void openGameDownload(featured)}
+              >
+                <Gamepad2 /> Find game
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                className="rounded-full bg-white px-7 text-slate-950 hover:bg-white/85"
+                onClick={() => void quickAddGame()}
+              >
+                <Gamepad2 /> Add your first game
+              </Button>
+            )}
+            {featured && (
+              <Button
+                size="lg"
+                variant="secondary"
+                className="rounded-full border border-white/20 bg-white/10 px-6 text-white backdrop-blur-xl hover:bg-white/20 hover:text-white"
+                asChild
+              >
+                <Link to="/games/$id" params={{ id: featured.id }}>
+                  <Info /> Game details
+                </Link>
+              </Button>
+            )}
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
@@ -865,44 +898,64 @@ function DesktopGameRow({
   focusedId,
   carouselRef,
   onFocusGame,
-  onLaunchGame,
-  onOpenDownload,
-  uiSoundsOn,
   onMove,
+  homeFilter,
+  onChangeFilter,
 }: {
   title: string;
   games: LibraryGame[];
   focusedId: string | null;
   carouselRef: React.RefObject<HTMLDivElement | null>;
   onFocusGame: (game: LibraryGame) => void;
-  onLaunchGame: (game: LibraryGame) => void;
-  onOpenDownload: (game: LibraryGame) => void;
-  uiSoundsOn: boolean;
   onMove: (direction: -1 | 1) => void;
+  homeFilter: "installed" | "favorites";
+  onChangeFilter: (filter: "installed" | "favorites") => void;
 }) {
   return (
-    <section className="mt-1">
-      <div className="mb-3 flex items-center justify-between">
+    <section aria-label="Game library" className="mt-1">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold tracking-[0.25em] text-primary uppercase">
-            Game library
+          <p className="text-[10px] font-semibold tracking-[0.25em] text-white/55 uppercase">
+            Your collection · {rowGames.length} games
           </p>
-          <h2 className="mt-1 font-display text-2xl font-semibold">{title}</h2>
+          <h2 className="mt-1 font-display text-xl font-semibold text-white">{title}</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-full border border-white/15 bg-white/10 p-1 backdrop-blur-xl">
+            <button
+              type="button"
+              aria-pressed={homeFilter === "installed"}
+              onClick={() => onChangeFilter("installed")}
+              className={`rounded-full px-4 py-2 text-xs transition ${homeFilter === "installed" ? "bg-white font-semibold text-slate-950" : "text-white/70 hover:text-white"}`}
+            >
+              Installed
+            </button>
+            <button
+              type="button"
+              aria-pressed={homeFilter === "favorites"}
+              onClick={() => onChangeFilter("favorites")}
+              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition ${homeFilter === "favorites" ? "bg-white font-semibold text-slate-950" : "text-white/70 hover:text-white"}`}
+            >
+              <Star
+                className="size-3.5"
+                fill={homeFilter === "favorites" ? "currentColor" : "none"}
+              />
+              Favorites
+            </button>
+          </div>
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon"
-            className="rounded-full"
+            className="rounded-full border border-white/15 bg-white/10 text-white backdrop-blur-xl hover:bg-white/20 hover:text-white"
             aria-label="Previous game"
             onClick={() => onMove(-1)}
           >
             <ChevronLeft />
           </Button>
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon"
-            className="rounded-full"
+            className="rounded-full border border-white/15 bg-white/10 text-white backdrop-blur-xl hover:bg-white/20 hover:text-white"
             aria-label="Next game"
             onClick={() => onMove(1)}
           >
@@ -912,45 +965,44 @@ function DesktopGameRow({
       </div>
       <div
         ref={carouselRef}
-        className="no-scrollbar -mx-3 flex snap-x snap-mandatory gap-4 overflow-x-auto px-3 py-4"
+        className="no-scrollbar -mx-3 flex snap-x snap-mandatory items-end gap-4 overflow-x-auto px-3 pt-6 pb-4"
       >
         {rowGames.map((game) => (
           <button
             key={game.id}
-            onClick={() => {
-              onFocusGame(game);
-              if (game.executablePath) {
-                onLaunchGame(game);
-              } else {
-                playConsoleSound(uiSoundsOn, true);
-                onOpenDownload(game);
-              }
-            }}
+            type="button"
+            onClick={() => onFocusGame(game)}
             onMouseEnter={() => onFocusGame(game)}
             onFocus={() => onFocusGame(game)}
             aria-pressed={focusedId === game.id}
-            className={`group w-[min(74vw,330px)] shrink-0 snap-start text-left outline-none transition-transform duration-300 ${focusedId === game.id ? "scale-[1.02]" : "opacity-80 hover:opacity-100"}`}
+            aria-label={`Select ${game.title}${game.executablePath ? ", installed" : ", not installed"}`}
+            className={`group w-[clamp(106px,12vw,158px)] shrink-0 snap-center text-left outline-none transition-all duration-300 ${focusedId === game.id ? "-translate-y-2 scale-[1.06]" : "opacity-70 hover:opacity-100"}`}
           >
             <div
-              className={`relative overflow-hidden rounded-2xl border bg-card shadow-xl transition-all duration-300 ${focusedId === game.id ? "border-primary ring-2 ring-primary/50" : "border-border group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-primary"}`}
+              className={`relative overflow-hidden rounded-2xl border bg-black/30 shadow-2xl transition-all duration-300 ${focusedId === game.id ? "border-white ring-2 ring-white/75 shadow-black/60" : "border-white/15 group-hover:border-white/50 group-focus-visible:ring-2 group-focus-visible:ring-white"}`}
             >
               {game.cover ? (
                 <img
                   src={game.cover}
-                  alt={game.title}
+                  alt=""
                   loading="lazy"
-                  className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="aspect-[3/4] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 />
               ) : (
-                <div className="grid aspect-video place-items-center bg-gradient-to-br from-primary/35 via-secondary to-background">
-                  <Gamepad2 className="size-10 text-primary/80" />
+                <div className="grid aspect-[3/4] place-items-center bg-white/10">
+                  <Gamepad2 className="size-10 text-white/75" />
                 </div>
               )}
-              <RatingBadge rating={game.personalRating} className="absolute top-3 left-3 z-10" />
+              {game.executablePath && (
+                <span className="absolute right-2 bottom-2 rounded-full border border-white/20 bg-black/55 px-2 py-1 text-[9px] font-semibold tracking-wide text-white backdrop-blur-md">
+                  INSTALLED
+                </span>
+              )}
             </div>
-            <p className="mt-3 font-display text-sm font-semibold">{game.title}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {game.executablePath ? "Ready to play" : "Set executable in Library"}
+            <p
+              className={`mt-3 truncate text-xs ${focusedId === game.id ? "font-semibold text-white" : "text-white/65"}`}
+            >
+              {game.title}
             </p>
           </button>
         ))}
