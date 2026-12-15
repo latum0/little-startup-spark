@@ -753,6 +753,8 @@ function DesktopHomePage() {
             focusedId={featured?.id ?? null}
             carouselRef={carouselRef}
             onFocusGame={selectGame}
+            onLaunchGame={launch}
+            onOpenDownload={openGameDownload}
             onMove={moveSelection}
             homeFilter={homeFilter}
             onChangeFilter={setHomeFilter}
@@ -898,6 +900,8 @@ function DesktopGameRow({
   focusedId,
   carouselRef,
   onFocusGame,
+  onLaunchGame,
+  onOpenDownload,
   onMove,
   homeFilter,
   onChangeFilter,
@@ -907,6 +911,8 @@ function DesktopGameRow({
   focusedId: string | null;
   carouselRef: React.RefObject<HTMLDivElement | null>;
   onFocusGame: (game: LibraryGame) => void;
+  onLaunchGame: (game: LibraryGame) => void;
+  onOpenDownload: (game: LibraryGame) => void;
   onMove: (direction: -1 | 1) => void;
   homeFilter: "installed" | "favorites";
   onChangeFilter: (filter: "installed" | "favorites") => void;
@@ -971,11 +977,15 @@ function DesktopGameRow({
           <button
             key={game.id}
             type="button"
-            onClick={() => onFocusGame(game)}
+            onClick={() => {
+              onFocusGame(game);
+              if (game.executablePath) onLaunchGame(game);
+              else onOpenDownload(game);
+            }}
             onMouseEnter={() => onFocusGame(game)}
             onFocus={() => onFocusGame(game)}
             aria-pressed={focusedId === game.id}
-            aria-label={`Select ${game.title}${game.executablePath ? ", installed" : ", not installed"}`}
+            aria-label={`${game.executablePath ? "Play" : "Open download options for"} ${game.title}`}
             className={`group w-[clamp(106px,12vw,158px)] shrink-0 snap-center text-left outline-none transition-all duration-300 ${focusedId === game.id ? "-translate-y-2 scale-[1.06]" : "opacity-70 hover:opacity-100"}`}
           >
             <div
