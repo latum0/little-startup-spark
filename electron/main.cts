@@ -1604,7 +1604,7 @@ async function createMainWindow(): Promise<void> {
     frame: false,
     fullscreen: true,
     autoHideMenuBar: true,
-    backgroundColor: "#10131f",
+    backgroundColor: "#0b0b0b",
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       contextIsolation: true,

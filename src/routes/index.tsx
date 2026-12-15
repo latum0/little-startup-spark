@@ -144,8 +144,8 @@ function MockHomePage() {
         alt=""
         className="fixed inset-0 h-screen w-screen scale-105 object-cover opacity-55 blur-[2px]"
       />
-      <div className="fixed inset-0 bg-gradient-to-b from-slate-950/25 via-slate-950/45 to-slate-950/95" />
-      <header className="relative z-10 flex h-[76px] shrink-0 items-center gap-12 border-b border-white/10 bg-slate-950/15 px-8 backdrop-blur-xl md:px-12">
+      <div className="fixed inset-0 bg-gradient-to-b from-black/25 via-black/45 to-black/95" />
+      <header className="relative z-10 flex h-[76px] shrink-0 items-center gap-12 border-b border-white/10 bg-black/15 px-8 backdrop-blur-xl md:px-12">
         <Link to="/" className="font-display text-sm font-bold tracking-[0.32em]">
           NEXUS
         </Link>
@@ -173,13 +173,13 @@ function MockHomePage() {
             <div className="flex rounded-full border border-white/15 bg-white/10 p-1 backdrop-blur-xl">
               <button
                 onClick={() => setShowFavorites(false)}
-                className={`rounded-full px-4 py-2 text-xs transition ${!showFavorites ? "bg-white text-slate-950" : "text-white/70 hover:text-white"}`}
+                className={`rounded-full px-4 py-2 text-xs transition ${!showFavorites ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
               >
                 Installed
               </button>
               <button
                 onClick={() => setShowFavorites(true)}
-                className={`rounded-full px-4 py-2 text-xs transition ${showFavorites ? "bg-white text-slate-950" : "text-white/70 hover:text-white"}`}
+                className={`rounded-full px-4 py-2 text-xs transition ${showFavorites ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
               >
                 Favorites
               </button>
@@ -224,7 +224,7 @@ function MockHomePage() {
           <div className="mt-6 flex flex-wrap gap-3">
             <Button
               size="lg"
-              className="rounded-full bg-white px-7 text-slate-950 hover:bg-white/85"
+              className="rounded-full bg-white px-7 text-black hover:bg-white/85"
               asChild
             >
               <Link to="/games/$id" params={{ id: selected.id }}>
@@ -531,9 +531,9 @@ function DesktopHomePage() {
 
   return (
     <div className="relative flex h-full min-h-[680px] flex-col overflow-hidden">
-      <header className="relative z-30 flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 bg-slate-950/15 px-8 backdrop-blur-xl md:px-12">
+      <header className="relative z-30 flex h-[76px] shrink-0 items-center justify-between border-b border-white/10 bg-black/15 px-8 backdrop-blur-xl md:px-12">
         <Link to="/" className="flex items-center gap-3" aria-label="NEXUS home">
-          <span className="grid size-10 place-items-center rounded-xl border border-white/25 bg-white/90 font-display text-lg font-black text-slate-950 shadow-lg shadow-black/20">
+          <span className="grid size-10 place-items-center rounded-xl border border-white/25 bg-white/90 font-display text-lg font-black text-black shadow-lg shadow-black/20">
             N
           </span>
           <span className="font-display text-sm font-bold tracking-[0.32em]">NEXUS</span>
@@ -600,7 +600,7 @@ function DesktopHomePage() {
               >
                 <PanelRightOpen className="size-5" />
                 {activeDownloadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-white text-[10px] font-bold text-slate-950">
+                  <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-white text-[10px] font-bold text-black">
                     {activeDownloadCount > 9 ? "9+" : activeDownloadCount}
                   </span>
                 )}
@@ -744,7 +744,7 @@ function DesktopHomePage() {
           onError={() => setFailedBackgroundId(featured.id)}
         />
       )}
-      <div className="fixed inset-0 z-0 bg-gradient-to-b from-slate-950/10 via-slate-950/30 to-slate-950/90" />
+      <div className="fixed inset-0 z-0 bg-gradient-to-b from-black/10 via-black/30 to-black/90" />
       <main className="relative z-10 flex min-h-0 flex-1 flex-col justify-between px-8 pt-6 pb-10 md:px-12">
         {displayedLibrary.length ? (
           <DesktopGameRow
@@ -758,7 +758,7 @@ function DesktopHomePage() {
             onChangeFilter={setHomeFilter}
           />
         ) : (
-          <div className="mt-5 rounded-3xl border border-white/15 bg-slate-950/20 p-7 shadow-2xl backdrop-blur-xl md:p-9">
+          <div className="mt-5 rounded-3xl border border-white/15 bg-black/20 p-7 shadow-2xl backdrop-blur-xl md:p-9">
             <h2 className="font-display text-xl font-semibold text-white">
               {homeFilter === "favorites" ? "No favorite games yet" : "Your library is ready"}
             </h2>
@@ -773,7 +773,7 @@ function DesktopHomePage() {
                   Show installed games
                 </Button>
               )}
-              <Button className="rounded-full bg-white text-slate-950 hover:bg-white/85" asChild>
+              <Button className="rounded-full bg-white text-black hover:bg-white/85" asChild>
                 <Link to="/library">Open library</Link>
               </Button>
               <Button
@@ -836,7 +836,7 @@ function DesktopHomePage() {
             {featured?.executablePath ? (
               <Button
                 size="lg"
-                className="rounded-full bg-white px-7 text-slate-950 shadow-xl shadow-black/20 hover:bg-white/85"
+                className="rounded-full bg-white px-7 text-black shadow-xl shadow-black/20 hover:bg-white/85"
                 onClick={() => void launch(featured)}
               >
                 <Play className="fill-current" />{" "}
@@ -845,7 +845,7 @@ function DesktopHomePage() {
             ) : featured ? (
               <Button
                 size="lg"
-                className="rounded-full bg-white px-7 text-slate-950 shadow-xl shadow-black/20 hover:bg-white/85"
+                className="rounded-full bg-white px-7 text-black shadow-xl shadow-black/20 hover:bg-white/85"
                 onClick={() => void openGameDownload(featured)}
               >
                 <Gamepad2 /> Find game
@@ -853,7 +853,7 @@ function DesktopHomePage() {
             ) : (
               <Button
                 size="lg"
-                className="rounded-full bg-white px-7 text-slate-950 hover:bg-white/85"
+                className="rounded-full bg-white px-7 text-black hover:bg-white/85"
                 onClick={() => void quickAddGame()}
               >
                 <Gamepad2 /> Add your first game
@@ -926,7 +926,7 @@ function DesktopGameRow({
               type="button"
               aria-pressed={homeFilter === "installed"}
               onClick={() => onChangeFilter("installed")}
-              className={`rounded-full px-4 py-2 text-xs transition ${homeFilter === "installed" ? "bg-white font-semibold text-slate-950" : "text-white/70 hover:text-white"}`}
+              className={`rounded-full px-4 py-2 text-xs transition ${homeFilter === "installed" ? "bg-white font-semibold text-black" : "text-white/70 hover:text-white"}`}
             >
               Installed
             </button>
@@ -934,7 +934,7 @@ function DesktopGameRow({
               type="button"
               aria-pressed={homeFilter === "favorites"}
               onClick={() => onChangeFilter("favorites")}
-              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition ${homeFilter === "favorites" ? "bg-white font-semibold text-slate-950" : "text-white/70 hover:text-white"}`}
+              className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition ${homeFilter === "favorites" ? "bg-white font-semibold text-black" : "text-white/70 hover:text-white"}`}
             >
               <Star
                 className="size-3.5"
