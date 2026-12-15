@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, net, protocol, shell } from "electron";
 import type { IpcMainInvokeEvent, OpenDialogOptions, SaveDialogOptions } from "electron";
 import { existsSync } from "node:fs";
 import {
@@ -360,6 +360,34 @@ async function cacheRemoteArtwork(rawUrl: string, key: string): Promise<string |
     if (!response.ok || !contentType.startsWith("image/")) return null;
     const bytes = Buffer.from(await response.arrayBuffer());
     if (!bytes.length || bytes.byteLength > 15 * 1024 * 1024) return null;
+    const extension = contentType.includes("png")
+      ? ".png"
+      : contentType.includes("webp")
+        ? ".webp"
+        : ".jpg";
+    const directory = join(app.getPath("userData"), "covers");
+    const filename = `${key.replace(/[^a-z0-9-]/gi, "-")}${extension}`;
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, filename), bytes);
+    return `${appOrigin}/covers/${filename}`;
+  } catch {
+    return null;
+  }
+}
+
+async function cacheRemoteCover(rawUrl: string, key: string): Promise<string | null> {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== "https:") return null;
+    const response = await net.fetch(url.toString(), { signal: AbortSignal.timeout(15000) });
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!response.ok || !contentType.startsWith("image/")) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.length || bytes.byteLength > 15 * 1024 * 1024) return null;
+
+    const { width, height } = nativeImage.createFromBuffer(bytes).getSize();
+    if (width < 240 || height < 360 || height / width < 1.2) return null;
+
     const extension = contentType.includes("png")
       ? ".png"
       : contentType.includes("webp")
@@ -954,7 +982,10 @@ function registerIpcHandlers(): void {
               ? [summary.cover]
               : (await fitGirlCatalog.getGameDetail(summary.id)).screenshots;
           for (const url of urls.filter(Boolean)) {
-            const cached = await cacheRemoteArtwork(url, `${kind}-${game.id}`);
+            const cached =
+              kind === "cover"
+                ? await cacheRemoteCover(url, `${kind}-${game.id}`)
+                : await cacheRemoteArtwork(url, `${kind}-${game.id}`);
             if (cached) {
               return kind === "cover"
                 ? database.setCover(gameId, cached)
@@ -1007,9 +1038,7 @@ function registerIpcHandlers(): void {
           kind === "cover"
             ? [
                 data.data?.library_capsule,
-                data.data?.header_image,
                 `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/library_600x900.jpg`,
-                `https://cdn.akamai.steamstatic.com/steam/apps/${result.id}/header.jpg`,
               ]
             : [
                 data.data?.background_raw,
@@ -1019,7 +1048,10 @@ function registerIpcHandlers(): void {
                 data.data?.header_image,
               ];
         for (const url of [...new Set(urls.filter((value): value is string => Boolean(value)))]) {
-          const cached = await cacheRemoteArtwork(url, `${kind}-${game.id}`);
+          const cached =
+            kind === "cover"
+              ? await cacheRemoteCover(url, `${kind}-${game.id}`)
+              : await cacheRemoteArtwork(url, `${kind}-${game.id}`);
           if (cached) {
             return kind === "cover"
               ? database.setCover(gameId, cached)
