@@ -1517,7 +1517,13 @@ function registerIpcHandlers(): void {
 
   registerHandler("torrents:pause", z.string(), async (infoHash) => {
     const torrent = await torrentClient.get(infoHash);
-    if (torrent) torrent.pause();
+    if (torrent) {
+      torrent.pause();
+      // pause() prevents new peer connections and piece requests, but active wires can
+      // continue delivering already-requested pieces. Close them so pausing also stops
+      // network traffic; resume() will discover peers again.
+      for (const wire of [...torrent.wires]) wire.destroy();
+    }
   });
 
   registerHandler("torrents:resume", z.string(), async (infoHash) => {
