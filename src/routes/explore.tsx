@@ -95,9 +95,7 @@ function Explore() {
   const [selectedGame, setSelectedGame] = useState<CatalogGame | null>(null);
   const [fitGirlMatch, setFitGirlMatch] = useState<CatalogGame | null>(null);
   const [checkingFitGirl, setCheckingFitGirl] = useState(false);
-  const availableProviders = gameProviders.filter(
-    (item) => item.id !== "steam-recommendations" || isDesktop,
-  );
+  const availableProviders = gameProviders;
   const provider =
     availableProviders.find((item) => item.id === providerId) ?? availableProviders[0]!;
   const categories = useMemo(
@@ -105,7 +103,7 @@ function Explore() {
       [
         ...new Set([
           ...games.map((game) => game.recommendationCategory).filter(Boolean),
-          ...(providerId === "steam-recommendations" ? ["GOTY winners"] : []),
+          ...(providerId === "pc-recommendations" ? ["GOTY winners"] : []),
         ]),
       ] as string[],
     [games, providerId],
@@ -170,7 +168,7 @@ function Explore() {
 
   useEffect(() => {
     let active = true;
-    if (!selectedGame || providerId !== "steam-recommendations") {
+    if (!selectedGame || providerId !== "pc-recommendations") {
       setFitGirlMatch(null);
       return;
     }
@@ -389,7 +387,7 @@ function Explore() {
 
       <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
         {pageItems.map((game) => {
-          const isSteamRecommendation = providerId === "steam-recommendations";
+          const isSteamRecommendation = providerId === "pc-recommendations";
           const card: ReactNode = (
             <>
               <div className="aspect-[3/4] overflow-hidden rounded-2xl border border-border bg-secondary transition-transform duration-300 group-hover:scale-[1.02]">

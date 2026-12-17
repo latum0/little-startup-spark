@@ -104,14 +104,17 @@ const fitGirlProvider: GameProvider = {
   },
 };
 
-const steamRecommendationsProvider: GameProvider = {
-  id: "steam-recommendations",
-  name: "Steam recommendations",
+const pcRecommendationsProvider: GameProvider = {
+  id: "pc-recommendations",
+  name: "PC recommendations",
   attribution: { label: "Steam Store charts", href: "https://store.steampowered.com/charts/" },
   async getGames() {
-    if (!window.nexus) return [];
-    const records: GameRecommendation[] = await window.nexus.getGameRecommendations();
-    return records.map((game) => ({
+    const [steamRecords, freeGames] = await Promise.all([
+      window.nexus?.getGameRecommendations().catch(() => [] as GameRecommendation[]) ??
+        Promise.resolve([] as GameRecommendation[]),
+      getFreeToGameCatalog().catch(() => [] as FreeToGameRecord[]),
+    ]);
+    const steam = steamRecords.map((game) => ({
       id: `steam-${game.id}-${game.category}`,
       title: game.title,
       genre: game.category,
@@ -123,11 +126,26 @@ const steamRecommendationsProvider: GameProvider = {
       href: game.href,
       recommendationCategory: game.category,
     }));
+    const freeToPlay = freeGames.map<CatalogGame>((game) => ({
+      id: `freetogame-${game.id}`,
+      sourceId: game.id,
+      title: game.title,
+      genre: game.genre || "Unknown genre",
+      releaseYear: game.release_date ? Number(game.release_date.slice(0, 4)) || null : null,
+      description: game.short_description || "Free to play on PC.",
+      developer: game.developer || "Unknown developer",
+      publisher: game.publisher || "Unknown publisher",
+      cover: game.thumbnail,
+      href: game.game_url,
+      recommendationCategory: "Free to play",
+    }));
+    const seenTitles = new Set(steam.map((game) => game.title.toLocaleLowerCase()));
+    return [...steam, ...freeToPlay.filter((game) => !seenTitles.has(game.title.toLocaleLowerCase()))];
   },
 };
 
 export const gameProviders: GameProvider[] = [
-  steamRecommendationsProvider,
+  pcRecommendationsProvider,
   fitGirlProvider,
   demoProvider,
   freeToGameProvider,
