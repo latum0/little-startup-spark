@@ -107,7 +107,7 @@ const fitGirlProvider: GameProvider = {
 const pcRecommendationsProvider: GameProvider = {
   id: "pc-recommendations",
   name: "PC recommendations",
-  attribution: { label: "Steam Store charts", href: "https://store.steampowered.com/charts/" },
+  attribution: { label: "Steam charts and FreeToGame", href: "https://store.steampowered.com/charts/" },
   async getGames() {
     const [steamRecords, freeGames] = await Promise.all([
       window.nexus?.getGameRecommendations().catch(() => [] as GameRecommendation[]) ??
